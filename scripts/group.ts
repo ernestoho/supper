@@ -17,6 +17,17 @@ function visible(page: Page, text: string) {
   return page.getByText(text, { exact: true }).first().waitFor();
 }
 
+async function verifyTicket(page: Page) {
+  for (const [item, count] of [
+    ['Hot honey pepperoni', '1'],
+    ['Margherita', '2'],
+  ]) {
+    const row = page.getByText(item, { exact: true }).locator('..');
+    await row.getByText(count, { exact: true }).waitFor();
+  }
+  assert.equal(await page.getByText('Wild mushroom', { exact: true }).count(), 0);
+}
+
 async function capture(page: Page, name: string) {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -151,11 +162,26 @@ async function rehearse(browser: Browser, origin: URL) {
       [host, mina, kitchen],
       2300,
     );
-    await stock.click();
+    await reel?.cue('Mina switches to a Margherita. Theo keeps his.', [mina], 1300);
+    await button(mina, 'Edit my items').click();
+    await button(mina, 'Remove Wild mushroom').click();
+    await visible(host, 'Waiting for Mina.');
+    await checkout(true).waitFor();
+    await button(mina, 'Back to menu').click();
+    await button(mina, 'Add Margherita').click();
+    await button(mina, 'Remove Margherita').waitFor();
+    if (reel) await Bun.sleep(850);
+    await button(mina, 'View bag').click();
+    await everyoneSees('$68.75');
+    await checkout(true).waitFor();
+    await button(mina, 'I’m ready').click();
     await checkout(false).waitFor();
+    await checkout(false).scrollIntoViewIfNeeded();
+    await capture(host, 'substitution');
+    console.log('Mina replaced the sold-out pizza. All three saw the new total before checkout.');
     await kitchen.getByRole('tab', { name: 'Orders' }).click();
     await capture(host, 'checkout');
-    await reel?.cue('Back in stock. Ava places one order for all three.', [host], 1400);
+    await reel?.cue('The new total is $68.75. Ava places one order for all three.', [host], 1900);
     await checkout(false).click();
     await host.waitForURL('**/orders');
     await visible(host, 'Order received');
@@ -167,16 +193,17 @@ async function rehearse(browser: Browser, origin: URL) {
       customers.map(async (page, index) => {
         const details = page.getByRole('button', { name: /^Order details/ });
         await details.click();
-        for (const pizza of pizzas) await visible(page, '1 × ' + pizza);
-        // three pizzas cost $60.85 plus one delivery fee and $8.30 in tax.
-        for (const value of ['$60.85', '$2.99', '$8.30', '$72.14']) await visible(page, value);
+        await visible(page, '1 × Hot honey pepperoni');
+        await visible(page, '2 × Margherita');
+        // the two guests ordered the same pizza. charge one delivery fee.
+        for (const value of ['$57.85', '$2.99', '$7.91', '$68.75']) await visible(page, value);
         assert.equal(await button(page, 'Cancel order').count(), page === host ? 1 : 0);
         await capture(page, 'receipt-' + ['host', 'theo', 'mina'][index]);
         if (reel) await Bun.sleep(1600);
         await details.click();
       }),
     );
-    await Promise.all(pizzas.map((pizza) => visible(kitchen, pizza)));
+    await verifyTicket(kitchen);
     await button(kitchen, 'Accept order').waitFor();
     await capture(kitchen, 'ticket');
     console.log('One kitchen ticket, matching receipts and host-only cancellation.');
@@ -190,7 +217,7 @@ async function rehearse(browser: Browser, origin: URL) {
     await reel?.cue('The courier accepts the delivery and checks the ticket.', [courier, kitchen]);
     await button(courier, 'Accept delivery').click();
     await everyoneSees('Courier assigned');
-    await Promise.all(pizzas.map((pizza) => visible(courier, pizza)));
+    await verifyTicket(courier);
     await capture(courier, 'pickup');
     if (reel) await Bun.sleep(1350);
     await button(courier, 'Confirm pickup').click();
