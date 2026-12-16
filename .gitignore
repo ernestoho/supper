@@ -1,0 +1,14 @@
+node_modules/
+.expo/
+.supper/
+.env*
+!.env.example
+dist/
+ios/
+android/
+coverage/
+artifacts/
+*.log
+*.tsbuildinfo
+.DS_Store
+expo-env.d.ts

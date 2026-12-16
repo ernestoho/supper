@@ -1,0 +1,232 @@
+import { Database } from 'bun:sqlite';
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  dish,
+  price,
+  type Command,
+  type ItemId,
+  type Order,
+  type Role,
+  type State,
+  type Status,
+} from '../src/domain/model';
+import { parseCommand, parseRole, RequestError } from './input';
+
+type Session = { id: number; role: Role };
+type OrderRow = {
+  id: number;
+  customer: number;
+  courier: number | null;
+  status: Status;
+  details: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+const visibility: Record<Role, string> = {
+  kitchen: 'TRUE',
+  customer: 'customer = ?',
+  courier: "status = 'ready' OR courier = ?",
+};
+
+function publicOrder(row: OrderRow): Order {
+  const { id, status, createdAt, updatedAt } = row;
+  return { ...JSON.parse(row.details), id, status, createdAt, updatedAt };
+}
+
+function hashed(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function requireRole(allowed: boolean) {
+  if (!allowed) throw new RequestError(403, 'This action is unavailable for your role.');
+}
+
+type Transition = Exclude<Command, { type: 'stock' | 'place' }>['type'];
+
+function nextStatus(role: Role, action: Transition, status: Status): Status {
+  switch (action) {
+    case 'accept':
+      requireRole(role === 'kitchen');
+      if (status === 'placed') return 'preparing';
+      break;
+    case 'cancel':
+      requireRole(role === 'customer' || role === 'kitchen');
+      if (status === 'placed' || (role === 'kitchen' && status === 'preparing')) return 'cancelled';
+      break;
+    case 'ready':
+      requireRole(role === 'kitchen');
+      if (status === 'preparing') return 'ready';
+      break;
+    case 'claim':
+      requireRole(role === 'courier');
+      if (status === 'ready') return 'claimed';
+      break;
+    case 'pickup':
+      requireRole(role === 'courier');
+      if (status === 'claimed') return 'pickedUp';
+      break;
+    case 'deliver':
+      requireRole(role === 'courier');
+      if (status === 'pickedUp') return 'delivered';
+      break;
+  }
+  throw new RequestError(409, 'This order changed. Check its latest status.');
+}
+
+export class OrderStore {
+  private readonly db: Database;
+
+  constructor(filename: string) {
+    this.db = new Database(filename, { create: true, strict: true });
+    this.db.exec(`
+      PRAGMA foreign_keys = ON;
+      PRAGMA busy_timeout = 5000;
+      PRAGMA journal_mode = WAL;
+
+      CREATE TABLE IF NOT EXISTS sessions (
+        id INTEGER PRIMARY KEY,
+        digest TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL CHECK (role IN ('customer', 'kitchen', 'courier'))
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS soldOut (itemId TEXT PRIMARY KEY) STRICT;
+      CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY,
+        customer INTEGER NOT NULL REFERENCES sessions(id),
+        requestId TEXT NOT NULL,
+        courier INTEGER REFERENCES sessions(id),
+        status TEXT NOT NULL CHECK (status IN ('placed', 'preparing', 'ready', 'claimed', 'pickedUp', 'delivered', 'cancelled')),
+        details TEXT NOT NULL CHECK (json_valid(details)),
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        UNIQUE(customer, requestId)
+      ) STRICT;
+      CREATE UNIQUE INDEX IF NOT EXISTS active_delivery
+        ON orders(courier) WHERE status IN ('claimed', 'pickedUp');
+      CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL) STRICT;
+      INSERT OR IGNORE INTO clock VALUES (1, 0);
+    `);
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  createSession(value: unknown) {
+    const role = parseRole(value);
+    const token = randomBytes(32).toString('hex');
+    this.db.query('INSERT INTO sessions (digest, role) VALUES (?, ?)').run(hashed(token), role);
+    return { token, role };
+  }
+
+  session(token?: string): Session {
+    const session =
+      token &&
+      this.db
+        .query<Session, [string]>('SELECT id, role FROM sessions WHERE digest = ?')
+        .get(hashed(token));
+    if (!session) throw new RequestError(401, 'Start a new session.');
+    return session;
+  }
+
+  private snapshot(session: Session): State {
+    const args = session.role === 'kitchen' ? [] : [session.id];
+    const rows = this.db
+      .query<OrderRow, number[]>(
+        `SELECT * FROM orders WHERE ${visibility[session.role]} ORDER BY id DESC`,
+      )
+      .all(...args);
+    const soldOut = this.db
+      .query<{ itemId: ItemId }, []>('SELECT itemId FROM soldOut ORDER BY itemId')
+      .all()
+      .map((row) => row.itemId);
+    const { revision } = this.db
+      .query<{ revision: number }, []>('SELECT revision FROM clock')
+      .get()!;
+    return { orders: rows.map(publicOrder), soldOut, revision };
+  }
+
+  state(session: Session) {
+    return this.db.transaction(() => this.snapshot(session))();
+  }
+
+  command(session: Session, input: Record<string, unknown>) {
+    const command = parseCommand(input);
+    // acquire the write lock before checking stock, ownership or order status.
+    return this.db
+      .transaction(() => {
+        if (this.apply(session, command))
+          this.db.query('UPDATE clock SET revision = revision + 1').run();
+        return this.snapshot(session);
+      })
+      .immediate();
+  }
+
+  private apply(session: Session, command: Command) {
+    if (command.type === 'stock') {
+      requireRole(session.role === 'kitchen');
+      const sql = command.available
+        ? 'DELETE FROM soldOut WHERE itemId = ?'
+        : 'INSERT OR IGNORE INTO soldOut VALUES (?)';
+      return this.db.query(sql).run(command.itemId).changes > 0;
+    }
+    if (command.type === 'place') {
+      requireRole(session.role === 'customer');
+      const { address, lines, requestId } = command;
+      const existing = this.db
+        .query<OrderRow, [number, string]>(
+          'SELECT * FROM orders WHERE customer = ? AND requestId = ?',
+        )
+        .get(session.id, requestId);
+      if (existing) {
+        const previous = publicOrder(existing);
+        if (
+          previous.address !== address ||
+          JSON.stringify(previous.lines) !== JSON.stringify(lines)
+        ) {
+          throw new RequestError(409, 'Another order used this request ID.');
+        }
+        return false;
+      }
+      for (const line of lines) {
+        if (this.db.query('SELECT 1 FROM soldOut WHERE itemId = ?').get(line.itemId)) {
+          throw new RequestError(409, `${dish(line.itemId).name} is sold out. Update your bag.`);
+        }
+      }
+      // freeze prices at checkout so later menu edits cannot change existing receipts.
+      const details = JSON.stringify({ address, lines, totals: price(lines) });
+      const now = Date.now();
+      this.db
+        .query(
+          `
+        INSERT INTO orders (customer, requestId, details, status, createdAt, updatedAt)
+        VALUES (?, ?, ?, 'placed', ?, ?)
+      `,
+        )
+        .run(session.id, requestId, details, now, now);
+      return true;
+    }
+
+    const row = this.db
+      .query<OrderRow, [number]>('SELECT * FROM orders WHERE id = ?')
+      .get(command.orderId);
+    if (!row || (session.role === 'customer' && session.id !== row.customer)) {
+      throw new RequestError(404, 'Order not found.');
+    }
+    if (session.role === 'courier' && command.type !== 'claim' && session.id !== row.courier) {
+      throw new RequestError(403, 'This delivery is not assigned to you.');
+    }
+    const status = nextStatus(session.role, command.type, row.status);
+    if (command.type === 'claim') {
+      const active = this.db
+        .query("SELECT 1 FROM orders WHERE courier = ? AND status IN ('claimed', 'pickedUp')")
+        .get(session.id);
+      if (active) throw new RequestError(409, 'Finish your current delivery first.');
+    }
+    const courier = command.type === 'claim' ? session.id : row.courier;
+    this.db
+      .query('UPDATE orders SET status = ?, courier = ?, updatedAt = ? WHERE id = ?')
+      .run(status, courier, Date.now(), row.id);
+    return true;
+  }
+}

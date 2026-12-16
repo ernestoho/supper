@@ -1,0 +1,11 @@
+{
+  "cli": { "version": ">= 28.4.1", "appVersionSource": "local" },
+  "build": {
+    "simulator": {
+      "distribution": "internal",
+      "environment": "preview",
+      "bun": "1.4.5",
+      "ios": { "simulator": true }
+    }
+  }
+}

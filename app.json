@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Supper",
+    "slug": "supper",
+    "owner": "app-demos",
+    "version": "0.1.0",
+    "scheme": "supper",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "ios": {
+      "bundleIdentifier": "dev.expo.demos.supper",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "dev.expo.demos.supper"
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "8ee354e5-7d89-444c-9c91-9a0733cd4184"
+      }
+    },
+    "icon": "./assets/icon.png"
+  }
+}
