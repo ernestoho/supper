@@ -28,7 +28,6 @@ import {
 } from 'lucide-react-native';
 import { colors, fonts } from '../ui/theme';
 import { Sheet } from '../ui/sheet';
-import { SessionProvider } from '../data/session';
 import { BagProvider } from '../data/bag';
 import type { Role } from '../domain/model';
 
@@ -118,9 +117,7 @@ export default function Layout() {
       {loaded ? (
         <BagProvider>
           <Header role={role} detail={path === '/bag' || path === '/orders'} />
-          <SessionProvider key={role} role={role}>
-            <Slot />
-          </SessionProvider>
+          <Slot />
         </BagProvider>
       ) : (
         <ActivityIndicator color={colors.red} />

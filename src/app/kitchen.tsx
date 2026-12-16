@@ -1,5 +1,13 @@
 import { Kitchen } from '../features/operations';
-import { useSession } from '../data/session';
-export default function KitchenRoute() {
+import { useSession, SessionProvider } from '../data/session';
+function Screen() {
   return <Kitchen {...useSession()} />;
+}
+
+export default function StaffRoute() {
+  return (
+    <SessionProvider role="kitchen">
+      <Screen />
+    </SessionProvider>
+  );
 }

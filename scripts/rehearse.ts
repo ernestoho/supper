@@ -136,6 +136,18 @@ async function rehearse(browser: Browser, origin: URL) {
     ]);
     await capture(customer, 'delivered');
     await narrow(customer, 'narrow-delivered');
+    for (const [role, heading] of [
+      ['Kitchen', 'Order queue'],
+      ['Courier', 'Available pickups'],
+      ['Customer', 'Group order'],
+    ]) {
+      await button(customer, 'Switch role').click();
+      await button(customer, role).click();
+      await visible(customer, heading);
+    }
+    await button(customer, 'My orders').click();
+    await visible(customer, 'Delivered');
+    console.log('Switched through all roles and returned to the original customer receipt.');
     assert.deepEqual(pageErrors, []);
     console.log(`Delivered across three independent sessions. Screenshots in ${out}.`);
   } catch (error) {
