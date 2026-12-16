@@ -120,13 +120,13 @@ export default function Layout() {
           <Slot />
         </BagProvider>
       ) : (
-        <ActivityIndicator color={colors.red} />
+        <ActivityIndicator style={{ flex: 1 }} color={colors.red} />
       )}
     </SafeAreaView>
   );
 }
 const styles = StyleSheet.create({
-  main: { flex: 1, backgroundColor: colors.paper, justifyContent: 'center' },
+  main: { flex: 1, backgroundColor: colors.paper },
   header: { borderBottomWidth: 1, borderColor: colors.line },
   bar: {
     width: '100%',

@@ -103,6 +103,20 @@ async function rehearse(browser: Browser, origin: URL) {
     await kitchen.getByRole('tab', { name: 'Orders' }).click();
     console.log('Stock reversal blocked checkout and restored the bag.');
 
+    // sample the transition itself. a screenshot after the receipt loads misses layout shifts.
+    await customer.evaluate(() => {
+      const header = document.querySelector('[aria-label="Switch role"]')!;
+      const start = header.getBoundingClientRect().top;
+      const sample = () => {
+        if (!header.isConnected) return;
+        if (Math.abs(header.getBoundingClientRect().top - start) > 1) {
+          throw new Error('The header moved while opening the receipt.');
+        }
+        if (location.pathname !== '/orders' || !document.body.innerText.includes('Order received'))
+          requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
     await checkout(false).click();
     await customer.waitForURL('**/orders');
     await visible(customer, 'Order received');
