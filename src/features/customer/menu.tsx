@@ -13,10 +13,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bike, ChevronRight, Clock3, ShoppingBag } from 'lucide-react-native';
 import { colors as c, fonts as f } from '../../ui/theme';
 import { photos } from '../../ui/photos';
-import { menu, money, price, restaurant, type Dish } from '../../domain/model';
+import { combinedLines, menu, money, price, restaurant, type Dish } from '../../domain/model';
 import { useBag } from '../../data/bag';
 import { useSession } from '../../data/session';
 import { Destination, Stepper, s } from './common';
+import { Invite, GroupBanner, SharedBag } from './group';
 import { Summary } from './summary';
 import { labels } from './orders';
 
@@ -56,8 +57,10 @@ function DishRow({ item }: { item: Dish }) {
 
 export function Menu() {
   const [category, select] = useState('All');
-  const { lines } = useBag();
+  const bag = useBag();
   const { state } = useSession();
+  const { group } = state;
+  const lines = group ? combinedLines(group.members) : bag.lines;
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= 900;
@@ -87,7 +90,12 @@ export function Menu() {
             </View>
             <View style={{ gap: 7, paddingTop: 19, paddingBottom: 21 }}>
               <Text style={local.kicker}>OSSINGTON · TORONTO</Text>
-              <Text style={local.heading}>{restaurant.name}</Text>
+              <View style={[s.between, { flexWrap: 'wrap', gap: 6 }]}>
+                <Text style={[local.heading, width < 378 && { fontSize: 33 }]}>
+                  {restaurant.name}
+                </Text>
+                {!group ? <Invite /> : null}
+              </View>
               <View style={[s.row, { gap: 15, flexWrap: 'wrap' }]}>
                 <View style={s.row}>
                   <Clock3 size={17} color={c.muted} />
@@ -99,6 +107,11 @@ export function Menu() {
                 </View>
               </View>
             </View>
+            {group && !wide ? (
+              <View style={{ marginBottom: 12 }}>
+                <GroupBanner group={group} />
+              </View>
+            ) : null}
             {current ? (
               <Pressable
                 accessibilityRole="button"
@@ -153,10 +166,14 @@ export function Menu() {
             <View style={{ width: 342, paddingTop: 44 }}>
               <View style={s.paper}>
                 <View style={s.between}>
-                  <Text style={[s.title, { fontSize: 27 }]}>Your bag</Text>
+                  <Text style={[s.title, { fontSize: 27 }]}>
+                    {group ? 'Group bag' : 'Your bag'}
+                  </Text>
                   <ShoppingBag color={c.ink} size={22} />
                 </View>
-                {count ? (
+                {group ? (
+                  <SharedBag group={group} />
+                ) : count ? (
                   <Summary />
                 ) : (
                   <Text style={s.hint}>Add something from Frankie’s to get started.</Text>
@@ -166,7 +183,7 @@ export function Menu() {
           ) : null}
         </View>
       </ScrollView>
-      {count > 0 && !wide ? (
+      {(count > 0 || group) && !wide ? (
         <View
           style={{
             paddingHorizontal: 18,
@@ -184,9 +201,11 @@ export function Menu() {
           >
             <View style={[s.row, { gap: 10 }]}>
               <ShoppingBag size={21} color={c.white} />
-              <Text style={local.ctaText}>View bag · {count}</Text>
+              <Text style={local.ctaText}>
+                {group ? 'Group bag' : 'View bag'} · {count}
+              </Text>
             </View>
-            <Text style={local.ctaText}>{money(price(lines).subtotal)}</Text>
+            <Text style={local.ctaText}>{bag.locked ? 'Ready' : money(price(lines).subtotal)}</Text>
           </Pressable>
         </View>
       ) : null}

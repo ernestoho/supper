@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, Text, View, StyleSheet } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  Pressable,
+  Text,
+  View,
+  StyleSheet,
+} from 'react-native';
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts } from './theme';
@@ -16,7 +24,8 @@ export function Sheet({
   const { bottom } = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <View
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{
           flex: 1,
           justifyContent: 'flex-end',
@@ -59,7 +68,7 @@ export function Sheet({
           </View>
           {children}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

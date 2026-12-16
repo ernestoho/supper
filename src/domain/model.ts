@@ -59,11 +59,13 @@ export type Order = {
   lines: Line[];
   totals: Totals;
   status: Status;
+  group?: { code: string; host: boolean; names: string[] };
   createdAt: number;
   updatedAt: number;
 };
-export type State = { orders: Order[]; soldOut: ItemId[]; revision: number };
+export type State = { group?: Group; orders: Order[]; soldOut: ItemId[]; revision: number };
 export type Command =
+  | GroupCommand
   | { type: 'place'; lines: Line[]; address: string; requestId: string }
   | { type: 'stock'; itemId: ItemId; available: boolean }
   | { type: 'accept' | 'cancel' | 'ready' | 'claim' | 'pickup' | 'deliver'; orderId: number };
@@ -80,3 +82,30 @@ export function price(lines: Line[]): Totals {
   return { subtotal, delivery, tax, total: subtotal + delivery + tax };
 }
 export const money = (cents: number) => '$' + (cents / 100).toFixed(2);
+
+export type Member = {
+  name: string;
+  lines: Line[];
+  ready: boolean;
+  host: boolean;
+  me: boolean;
+  version: number;
+};
+export type Group = { code: string; address: string; members: Member[]; version: number };
+export type GroupCommand =
+  | { type: 'startGroup'; name: string; address: string }
+  | { type: 'joinGroup'; code: string; name: string }
+  | { type: 'setItems'; code: string; lines: Line[]; version: number }
+  | { type: 'setReady'; code: string; ready: boolean; version: number }
+  | { type: 'leaveGroup'; code: string }
+  | { type: 'placeGroup'; code: string; version: number };
+
+export function combinedLines(members: Member[]): Line[] {
+  return menu.flatMap(({ id }) => {
+    const quantity = members.reduce(
+      (sum, m) => sum + (m.lines.find((l) => l.itemId === id)?.quantity ?? 0),
+      0,
+    );
+    return quantity > 0 ? [{ itemId: id, quantity }] : [];
+  });
+}

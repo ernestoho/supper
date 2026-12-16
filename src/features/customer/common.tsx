@@ -10,11 +10,14 @@ import { deliveryAddresses, money, type Totals, type Dish } from '../../domain/m
 export function Destination() {
   const { address, deliverTo } = useBag();
   const [open, setOpen] = useState(false);
-  const { busy } = useSession();
+  const {
+    busy,
+    state: { group },
+  } = useSession();
   return (
     <>
       <Pressable
-        disabled={busy}
+        disabled={busy || !!group}
         accessibilityRole="button"
         accessibilityLabel={'Deliver to ' + address}
         onPress={() => setOpen(true)}
@@ -24,7 +27,7 @@ export function Destination() {
         <Text style={s.hint}>
           Deliver to <Text style={s.strong}>{address}</Text>
         </Text>
-        <ChevronDown size={16} color={c.ink} />
+        {!group ? <ChevronDown size={16} color={c.ink} /> : null}
       </Pressable>
       {open ? (
         <Sheet title="Delivery address" close={() => setOpen(false)}>
@@ -50,12 +53,16 @@ export function Destination() {
 }
 
 export function Stepper({ item }: { item: Dish }) {
-  const { change, lines } = useBag();
+  const { change, lines, locked } = useBag();
   const { state, busy } = useSession();
   const quantity = lines.find((l) => l.itemId === item.id)?.quantity ?? 0;
   const out = state.soldOut.includes(item.id);
-  const disabled = out || busy || quantity >= 99;
-  if (out && !quantity) return <Text style={s.sold}>Sold out</Text>;
+  const disabled = locked || out || busy || quantity >= 99;
+  if (out && !quantity) return null;
+  if (locked)
+    return quantity ? (
+      <Text style={[s.sold, { color: c.green, backgroundColor: c.sage }]}>{quantity} in bag</Text>
+    ) : null;
   return (
     <View
       style={[

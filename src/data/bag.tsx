@@ -2,6 +2,17 @@ import { randomUUID } from 'expo-crypto';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { deliveryAddresses, type ItemId, type Line } from '../domain/model';
 
+import { useSession } from './session';
+function adjust(previous: Line[], itemId: ItemId, delta: number) {
+  const current = previous.find((line) => line.itemId === itemId);
+  const quantity = Math.min(99, (current?.quantity ?? 0) + delta);
+  return (
+    current
+      ? previous.map((line) => (line.itemId === itemId ? { itemId, quantity } : line))
+      : [...previous, { itemId, quantity }]
+  ).filter((line) => line.quantity > 0);
+}
+
 type Bag = { lines: Line[]; address: string; requestId: string };
 const Context = createContext<
   | null
@@ -20,14 +31,7 @@ export function BagProvider({ children }: { children: ReactNode }) {
   }));
   function change(itemId: ItemId, delta: number) {
     const requestId = randomUUID();
-    set((prev) => {
-      const current = prev.lines.find((line) => line.itemId === itemId);
-      const quantity = Math.min(99, (current?.quantity ?? 0) + delta);
-      const lines = current
-        ? prev.lines.map((line) => (line.itemId === itemId ? { itemId, quantity } : line))
-        : [...prev.lines, { itemId, quantity }];
-      return { ...prev, requestId, lines: lines.filter((line) => line.quantity > 0) };
-    });
+    set((prev) => ({ ...prev, requestId, lines: adjust(prev.lines, itemId, delta) }));
   }
   function deliverTo(address: string) {
     set({ ...bag, address, requestId: randomUUID() });
@@ -41,6 +45,26 @@ export function BagProvider({ children }: { children: ReactNode }) {
 }
 export function useBag() {
   const value = useContext(Context);
+  const {
+    state: { group },
+    send,
+  } = useSession();
   if (!value) throw new Error('No bag provider');
-  return value;
+  if (!group) return { ...value, locked: false };
+  const me = group.members.find((m) => m.me)!;
+  return {
+    ...value,
+    address: group.address,
+    lines: me.lines,
+    locked: me.ready,
+    change: (id: ItemId, delta: number) => {
+      if (!me.ready)
+        void send({
+          type: 'setItems',
+          code: group.code,
+          version: me.version,
+          lines: adjust(me.lines, id, delta),
+        });
+    },
+  };
 }

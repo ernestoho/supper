@@ -1,79 +1,10 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Command, Role, State } from '../src/domain/model';
-import { startServer } from '../server/http';
+import type { Command, State } from '../src/domain/model';
+import { cleanup, launch, temporaryDirectory, stop, client, post, session, place } from './support';
 
-type Api = ReturnType<typeof startServer>;
-const servers = new Set<Api>();
-const tempDirs: string[] = [];
-
-function launch(options: Partial<Parameters<typeof startServer>[0]> = {}) {
-  const api = startServer({ filename: ':memory:', ...options });
-  servers.add(api);
-  return api;
-}
-
-function temporaryDirectory() {
-  const dir = mkdtempSync(join(tmpdir(), 'supper-tests-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  for (const server of servers) await server.stop();
-  servers.clear();
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true });
-});
-
-async function post(server: Api, path: string, input: unknown, token?: string) {
-  return fetch(new URL(path, server.url), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: JSON.stringify(input),
-  });
-}
-
-function client(server: Api, token: string) {
-  return {
-    token,
-    raw: (command: unknown) => post(server, 'commands', command, token),
-    async send(command: Command): Promise<State> {
-      const response = await post(server, 'commands', command, token);
-      expect(response.status).toBe(200);
-      return response.json();
-    },
-    async state(): Promise<State> {
-      const res = await fetch(new URL('state', server.url), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      expect(res.status).toBe(200);
-      return res.json();
-    },
-  };
-}
-
-async function session(api: Api, role: Role) {
-  const res = await post(api, 'session', { role });
-  expect(res.status).toBe(200);
-  const info = await res.json();
-  expect(info.role).toBe(role);
-  return client(api, info.token);
-}
-
-const place = {
-  type: 'place',
-  address: '55 Stewart St',
-  requestId: 'request-1',
-  lines: [
-    { itemId: 'pepperoni', quantity: 1 },
-    { itemId: 'lemonade', quantity: 2 },
-  ],
-} satisfies Command;
+afterEach(cleanup);
 
 test('independent sessions see the right order, prices and status at each handoff', async () => {
   const api = launch();
@@ -132,8 +63,7 @@ test('simultaneous place retries and acknowledgments lost before restart never d
     itemId: 'pepperoni',
     available: false,
   });
-  await api.stop();
-  servers.delete(api);
+  await stop(api);
   const restored = launch({ filename });
   const again = client(restored, customer.token);
   expect(await again.state()).toEqual(state);

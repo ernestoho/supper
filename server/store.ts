@@ -1,8 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  dish,
-  price,
+  type GroupCommand,
   type Command,
   type ItemId,
   type Order,
@@ -11,6 +10,9 @@ import {
   type Status,
 } from '../src/domain/model';
 import { parseCommand, parseRole, RequestError } from './input';
+
+import { changeGroup, currentGroup, groupSchema } from './groups';
+import { createOrder } from './checkout';
 
 type Session = { id: number; role: Role };
 type OrderRow = {
@@ -25,13 +27,15 @@ type OrderRow = {
 
 const visibility: Record<Role, string> = {
   kitchen: 'TRUE',
-  customer: 'customer = ?',
+  customer: `customer = ?1 OR id IN (SELECT orderId FROM carts JOIN participants USING (code) WHERE participants.customer = ?1 AND orderId IS NOT NULL)`,
   courier: "status = 'ready' OR courier = ?",
 };
 
-function publicOrder(row: OrderRow): Order {
+function publicOrder(row: OrderRow, viewer: number): Order {
   const { id, status, createdAt, updatedAt } = row;
-  return { ...JSON.parse(row.details), id, status, createdAt, updatedAt };
+  const details = JSON.parse(row.details);
+  if (details.group) details.group.host = row.customer === viewer;
+  return { ...details, id, status, createdAt, updatedAt };
 }
 
 function hashed(token: string) {
@@ -42,7 +46,7 @@ function requireRole(allowed: boolean) {
   if (!allowed) throw new RequestError(403, 'This action is unavailable for your role.');
 }
 
-type Transition = Exclude<Command, { type: 'stock' | 'place' }>['type'];
+type Transition = Exclude<Command, GroupCommand | { type: 'stock' | 'place' }>['type'];
 
 function nextStatus(role: Role, action: Transition, status: Status): Status {
   switch (action) {
@@ -105,6 +109,7 @@ export class OrderStore {
         ON orders(courier) WHERE status IN ('claimed', 'pickedUp');
       CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL) STRICT;
       INSERT OR IGNORE INTO clock VALUES (1, 0);
+      ${groupSchema}
     `);
   }
 
@@ -143,7 +148,8 @@ export class OrderStore {
     const { revision } = this.db
       .query<{ revision: number }, []>('SELECT revision FROM clock')
       .get()!;
-    return { orders: rows.map(publicOrder), soldOut, revision };
+    const group = session.role === 'customer' ? currentGroup(this.db, session.id) : undefined;
+    return { group, orders: rows.map((row) => publicOrder(row, session.id)), soldOut, revision };
   }
 
   state(session: Session) {
@@ -179,7 +185,7 @@ export class OrderStore {
         )
         .get(session.id, requestId);
       if (existing) {
-        const previous = publicOrder(existing);
+        const previous = publicOrder(existing, session.id);
         if (
           previous.address !== address ||
           JSON.stringify(previous.lines) !== JSON.stringify(lines)
@@ -188,28 +194,31 @@ export class OrderStore {
         }
         return false;
       }
-      for (const line of lines) {
-        if (this.db.query('SELECT 1 FROM soldOut WHERE itemId = ?').get(line.itemId)) {
-          throw new RequestError(409, `${dish(line.itemId).name} is sold out. Update your bag.`);
-        }
-      }
-      // freeze prices at checkout so later menu edits cannot change existing receipts.
-      const details = JSON.stringify({ address, lines, totals: price(lines) });
-      const now = Date.now();
-      this.db
-        .query(
-          `
-        INSERT INTO orders (customer, requestId, details, status, createdAt, updatedAt)
-        VALUES (?, ?, ?, 'placed', ?, ?)
-      `,
-        )
-        .run(session.id, requestId, details, now, now);
+      if (currentGroup(this.db, session.id))
+        throw new RequestError(409, 'Leave your group to place an individual order.');
+      createOrder(this.db, session.id, requestId, address, lines);
       return true;
+    }
+
+    if (!('orderId' in command)) {
+      requireRole(session.role === 'customer');
+      return changeGroup(this.db, session.id, command);
     }
 
     const row = this.db
       .query<OrderRow, [number]>('SELECT * FROM orders WHERE id = ?')
       .get(command.orderId);
+    if (
+      row &&
+      session.role === 'customer' &&
+      session.id !== row.customer &&
+      this.db
+        .query(
+          'SELECT 1 FROM carts JOIN participants USING(code) WHERE orderId = ? AND customer = ?',
+        )
+        .get(row.id, session.id)
+    )
+      throw new RequestError(403, 'Only the host can change this order.');
     if (!row || (session.role === 'customer' && session.id !== row.customer)) {
       throw new RequestError(404, 'Order not found.');
     }

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, Text, TextInput, View, ActivityIndicator } from 'react-native';
 import { X } from 'lucide-react-native';
@@ -5,7 +6,12 @@ import type { Role, Command, State } from '../domain/model';
 import { connect, snapshot, ServerError } from './api';
 import { Button, colors, fonts } from '../ui/theme';
 
-export type Session = { state: State; busy: boolean; send: (command: Command) => Promise<boolean> };
+export type Session = {
+  message: string;
+  state: State;
+  busy: boolean;
+  send: (command: Command) => Promise<boolean>;
+};
 const Context = createContext<Session | null>(null);
 export function useSession() {
   const value = useContext(Context);
@@ -22,6 +28,18 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
   const [needsCode, setNeedsCode] = useState(false);
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const activeCode = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!state) return;
+    const previous = activeCode.current;
+    activeCode.current = state.group?.code;
+    if (!previous || state.group) return;
+    if (state.orders.some((order) => order.group?.code === previous)) {
+      router.replace('/orders');
+    } else {
+      setMessage('The group order has ended. Your personal bag is available again.');
+    }
+  }, [state]);
   const token = useRef('');
   const pending = useRef(false);
   function apply(next: State) {
@@ -152,7 +170,7 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
       </View>
     );
   return (
-    <Context.Provider value={{ state, send, busy: sending || !online }}>
+    <Context.Provider value={{ message, state, send, busy: sending || !online }}>
       {!online || message ? (
         <View
           accessibilityRole="alert"

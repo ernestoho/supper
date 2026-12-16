@@ -6,6 +6,7 @@ import { photos } from '../../ui/photos';
 import { dish, money, price } from '../../domain/model';
 import { useBag } from '../../data/bag';
 import { useSession } from '../../data/session';
+import { SharedBag } from './group';
 import { Destination, Stepper, Receipt, s } from './common';
 
 export function Summary() {
@@ -86,12 +87,19 @@ export function Summary() {
 
 export function Bag() {
   const { lines } = useBag();
+  const {
+    state: { group },
+  } = useSession();
   const { bottom } = useSafeAreaInsets();
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: bottom + 20 }}>
       <View style={s.block}>
-        <Text style={s.title}>Your bag</Text>
-        {lines.length ? (
+        <Text style={s.title}>{group ? 'Group bag' : 'Your bag'}</Text>
+        {group ? (
+          <View style={s.paper}>
+            <SharedBag group={group} />
+          </View>
+        ) : lines.length ? (
           <>
             <Destination />
             <View style={s.paper}>

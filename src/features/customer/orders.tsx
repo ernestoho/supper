@@ -68,6 +68,9 @@ function Card({ order }: { order: Order }) {
           })}
         </Text>
       </View>
+      {order.group ? (
+        <Text style={s.hint}>Group order · {order.group.names.join(', ')}</Text>
+      ) : null}
       <View style={{ gap: 10 }}>
         <View style={[s.row, { gap: 10 }]}>
           <Icon size={25} color={tone} />
@@ -125,7 +128,7 @@ function Card({ order }: { order: Order }) {
           <Receipt totals={order.totals} />
         </>
       ) : null}
-      {status === 'placed' ? (
+      {status === 'placed' && (!order.group || order.group.host) ? (
         <Pressable
           disabled={busy}
           accessibilityRole="button"

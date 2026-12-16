@@ -27,36 +27,83 @@ function parseDish(id: unknown): ItemId {
   return dish.id;
 }
 
+function parseAddress(address: unknown) {
+  if (typeof address !== 'string' || !deliveryAddresses.some((choice) => choice === address)) {
+    throw new RequestError(400, 'Choose a delivery address.');
+  }
+  return address;
+}
+
+function parseName(value: unknown) {
+  const name = typeof value === 'string' ? value.trim().normalize() : '';
+  if (!name || [...name].length > 24 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) {
+    throw new RequestError(400, 'Enter a name between 1 and 24 characters.');
+  }
+  return name;
+}
+
+function parseCode(value: unknown) {
+  if (typeof value !== 'string' || !/^[A-Z0-9]{6}$/.test(value)) {
+    throw new RequestError(400, 'Enter a six-character group code.');
+  }
+  return value;
+}
+
+function parseVersion(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new RequestError(400, 'Include the version of your bag.');
+  }
+  return value;
+}
+
+function parseLines(lines: unknown, allowEmpty: boolean) {
+  if (!Array.isArray(lines) || (!allowEmpty && !lines.length) || lines.length > menu.length) {
+    throw new RequestError(400, 'Check the items in your bag.');
+  }
+  const seen = new Set<ItemId>();
+  return lines.map((entry) => {
+    const { itemId, quantity } = record(entry);
+    const id = parseDish(itemId);
+    if (seen.has(id)) throw new RequestError(400, 'Use one line per menu item.');
+    seen.add(id);
+    if (
+      typeof quantity !== 'number' ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > 99
+    ) {
+      throw new RequestError(400, 'Each item needs a quantity between 1 and 99.');
+    }
+    return { itemId: id, quantity };
+  });
+}
+
 export function parseCommand(input: Record<string, unknown>): Command {
-  const { type, address, lines, requestId, orderId, available } = input;
+  const { type, address, lines, requestId, orderId, available, code, name, ready, version } = input;
   switch (type) {
+    case 'startGroup':
+      return { type, address: parseAddress(address), name: parseName(name) };
+    case 'joinGroup':
+      return { type, code: parseCode(code), name: parseName(name) };
+    case 'leaveGroup':
+      return { type, code: parseCode(code) };
+    case 'setItems':
+      return {
+        type,
+        code: parseCode(code),
+        lines: parseLines(lines, true),
+        version: parseVersion(version),
+      };
+    case 'setReady':
+      if (typeof ready !== 'boolean') throw new RequestError(400, 'Specify your ready status.');
+      return { type, code: parseCode(code), ready, version: parseVersion(version) };
+    case 'placeGroup':
+      return { type, code: parseCode(code), version: parseVersion(version) };
     case 'place': {
-      if (!deliveryAddresses.some((choice) => choice === address) || typeof address !== 'string') {
-        throw new RequestError(400, 'Choose a delivery address.');
-      }
       if (typeof requestId !== 'string' || !/^[A-Za-z0-9:._-]{1,128}$/.test(requestId)) {
         throw new RequestError(400, 'A valid request ID is required.');
       }
-      if (!Array.isArray(lines) || lines.length < 1 || lines.length > menu.length) {
-        throw new RequestError(400, 'Check the items in your bag.');
-      }
-      const seen = new Set<ItemId>();
-      const items = lines.map((entry) => {
-        const { itemId, quantity } = record(entry);
-        const id = parseDish(itemId);
-        if (seen.has(id)) throw new RequestError(400, 'Use one line per menu item.');
-        seen.add(id);
-        if (
-          typeof quantity !== 'number' ||
-          !Number.isInteger(quantity) ||
-          quantity < 1 ||
-          quantity > 99
-        ) {
-          throw new RequestError(400, 'Each item needs a quantity between 1 and 99.');
-        }
-        return { itemId: id, quantity };
-      });
-      return { type, address, lines: items, requestId };
+      return { type, address: parseAddress(address), lines: parseLines(lines, false), requestId };
     }
     case 'stock': {
       if (typeof available !== 'boolean') throw new RequestError(400, 'Specify item availability.');
