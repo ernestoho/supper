@@ -29,9 +29,9 @@ export function Tickets() {
 
 export function Scooter() {
   return (
-    <Svg width={192} height={120} viewBox="0 0 192 120" accessible={false}>
+    <G>
       <Ellipse cx="98" cy="106" rx="81" ry="4" fill="#E7DFCE" />
-      <G stroke={ink} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+      <G stroke={ink} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
         <Path d="M14 65h10m-7 7h19m-11 7h5" />
         {[58, 144].map((x) => (
           <G key={x}>
@@ -55,6 +55,6 @@ export function Scooter() {
         <Path d="M52 35l3 3 3-3" fill="none" />
         <Path d="M54 68h13m-10-4h8" stroke="#FFF9E8" />
       </G>
-    </Svg>
+    </G>
   );
 }
