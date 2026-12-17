@@ -1,13 +1,23 @@
 import { useState } from 'react';
 import { View, Pressable, Text, StyleSheet } from 'react-native';
-import { Plus, Minus, MapPin, ChevronDown, Check } from 'lucide-react-native';
-import { colors as c, fonts as f } from '../../ui/theme';
+import {
+  Plus,
+  Minus,
+  MapPin,
+  ChevronDown,
+  Check,
+  House,
+  Building2,
+  BriefcaseBusiness,
+} from 'lucide-react-native';
+import { colors as c, fonts as f, shadows, feedback } from '../../ui/theme';
 import { Sheet } from '../../ui/sheet';
 import { useBag } from '../../data/bag';
 import { useSession } from '../../data/session';
 import { deliveryAddresses, money, type Totals, type Dish } from '../../domain/model';
 
-export function Destination() {
+const pins = [House, Building2, BriefcaseBusiness];
+export function Destination({ full = false }: { full?: boolean }) {
   const { address, deliverTo } = useBag();
   const [open, setOpen] = useState(false);
   const {
@@ -21,87 +31,121 @@ export function Destination() {
         accessibilityRole="button"
         accessibilityLabel={'Deliver to ' + address}
         onPress={() => setOpen(true)}
-        style={[s.row, { alignSelf: 'flex-start', minHeight: 44 }]}
+        style={({ pressed }) => [s.row, full ? s.fullAddress : s.address, pressed && s.pressed]}
       >
-        <MapPin size={17} color={c.red} strokeWidth={2.4} />
-        <Text style={s.hint}>
-          Deliver to <Text style={s.strong}>{address}</Text>
-        </Text>
+        <MapPin size={full ? 20 : 16} color={full ? c.red : c.ink} strokeWidth={2.2} />
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          {full ? <Text style={s.hint}>Deliver to</Text> : null}
+          <Text style={[s.strong, !full && { fontSize: 14 }]}>{address}</Text>
+        </View>
         {!group ? <ChevronDown size={16} color={c.ink} /> : null}
       </Pressable>
       {open ? (
-        <Sheet title="Delivery address" close={() => setOpen(false)}>
-          {deliveryAddresses.map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              style={[s.row, { paddingVertical: 14 }]}
-              onPress={() => {
-                deliverTo(value);
-                setOpen(false);
-              }}
-            >
-              <MapPin color={c.red} size={20} />
-              <Text style={[s.strong, { flex: 1 }]}>{value}</Text>
-              {value === address ? <Check color={c.green} size={19} /> : null}
-            </Pressable>
-          ))}
+        <Sheet title="Deliver to" close={() => setOpen(false)}>
+          {deliveryAddresses.map((value, i) => {
+            const Pin = pins[i];
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: value === address }}
+                style={({ pressed }) => [s.row, { minHeight: 52, gap: 14 }, pressed && s.pressed]}
+                onPress={() => {
+                  deliverTo(value);
+                  feedback();
+                  setOpen(false);
+                }}
+              >
+                <View style={s.circle}>
+                  <Pin color={c.ink} size={20} />
+                </View>
+                <Text style={[s.strong, { flex: 1, fontSize: 17 }]}>{value}</Text>
+                {value === address ? <Check color={c.red} strokeWidth={2.5} size={22} /> : null}
+              </Pressable>
+            );
+          })}
         </Sheet>
       ) : null}
     </>
   );
 }
 
-export function Stepper({ item }: { item: Dish }) {
+export function Counter({
+  item,
+  quantity,
+  min = 0,
+  max = 99,
+  disabled,
+  change,
+  raised = false,
+}: {
+  item: Dish;
+  quantity: number;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  change: (delta: number) => void;
+  raised?: boolean;
+}) {
+  function control(delta: number) {
+    const add = delta > 0;
+    const Icon = add ? Plus : Minus;
+    const blocked = disabled || (add ? quantity >= max : quantity <= min);
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={(add ? 'Add ' : 'Remove ') + item.name}
+        disabled={blocked}
+        hitSlop={4}
+        onPress={() => {
+          feedback(add ? 'add' : 'select');
+          change(delta);
+        }}
+        style={({ pressed }) => [s.step, pressed && s.pressed, blocked && { opacity: 0.3 }]}
+      >
+        <Icon size={quantity ? 18 : 22} strokeWidth={2.4} color={c.ink} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[s.row, s.counter, raised && s.raised]}>
+      {quantity > 0 ? (
+        <>
+          {control(-1)}
+          <Text
+            style={[s.strong, { minWidth: 17, textAlign: 'center', fontVariant: ['tabular-nums'] }]}
+          >
+            {quantity}
+          </Text>
+        </>
+      ) : null}
+      {control(1)}
+    </View>
+  );
+}
+
+export function Stepper({ item, raised = false }: { item: Dish; raised?: boolean }) {
   const { change, lines, locked } = useBag();
   const { state, busy } = useSession();
   const quantity = lines.find((l) => l.itemId === item.id)?.quantity ?? 0;
   const out = state.soldOut.includes(item.id);
-  const disabled = locked || out || busy || quantity >= 99;
   if (out && !quantity) return null;
   if (locked)
     return quantity ? (
       <Text style={[s.sold, { color: c.green, backgroundColor: c.sage }]}>{quantity} in bag</Text>
     ) : null;
   return (
-    <View
-      style={[
-        s.row,
-        { gap: 0, backgroundColor: c.white, borderRadius: 26, boxShadow: '0px 2px 8px #39241822' },
-      ]}
-    >
-      {quantity > 0 ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Remove ' + item.name}
-            disabled={busy}
-            onPress={() => change(item.id, -1)}
-            style={s.step}
-          >
-            <Minus size={18} color={c.ink} />
-          </Pressable>
-          <Text style={s.strong}>{quantity}</Text>
-        </>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={'Add ' + item.name}
-        disabled={disabled}
-        onPress={() => change(item.id, 1)}
-        style={({ pressed }) => [
-          s.step,
-          {
-            backgroundColor: quantity ? c.white : c.red,
-            opacity: disabled ? 0.35 : pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        <Plus size={20} strokeWidth={2.6} color={quantity ? c.ink : c.white} />
-      </Pressable>
-    </View>
+    <Counter
+      item={item}
+      quantity={quantity}
+      max={out ? 0 : 99}
+      disabled={busy}
+      change={(delta) => change(item.id, delta)}
+      raised={raised}
+    />
   );
 }
+
 export function Receipt({ totals }: { totals: Totals }) {
   return (
     <View style={{ gap: 10 }}>
@@ -114,12 +158,12 @@ export function Receipt({ totals }: { totals: Totals }) {
       ).map(([title, value]) => (
         <View style={s.between} key={title}>
           <Text style={s.hint}>{title}</Text>
-          <Text style={s.hint}>{money(value)}</Text>
+          <Text style={[s.hint, { fontVariant: ['tabular-nums'] }]}>{money(value)}</Text>
         </View>
       ))}
       <View style={[s.between, s.rule]}>
         <Text style={s.name}>Total</Text>
-        <Text style={s.name}>{money(totals.total)}</Text>
+        <Text style={[s.name, { fontVariant: ['tabular-nums'] }]}>{money(totals.total)}</Text>
       </View>
     </View>
   );
@@ -127,28 +171,41 @@ export function Receipt({ totals }: { totals: Totals }) {
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  rule: { borderTopWidth: 1, borderTopColor: c.line, paddingTop: 14 },
-  strong: { fontFamily: f.bold, fontSize: 15, color: c.ink },
-  name: { fontFamily: f.bold, fontSize: 18, letterSpacing: -0.4, color: c.ink },
-  title: { fontFamily: f.serif, fontSize: 35, letterSpacing: -1.4, color: c.ink },
-  hint: { fontFamily: f.medium, color: c.muted, fontSize: 14, lineHeight: 20 },
-  step: { height: 42, width: 42, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, paddingTop: 14 },
+  strong: { fontFamily: f.bold, fontSize: 15, letterSpacing: -0.25, color: c.ink },
+  name: { fontFamily: f.bold, fontSize: 19, letterSpacing: -0.55, color: c.ink },
+  title: { fontFamily: f.black, fontSize: 32, letterSpacing: -1.4, color: c.ink },
+  hint: { fontFamily: f.regular, color: c.muted, fontSize: 15, lineHeight: 21 },
+  pressed: { opacity: 0.65 },
+  address: { minHeight: 42, flexShrink: 1, gap: 5 },
+  fullAddress: { gap: 10, minHeight: 48 },
+  circle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 42,
+    height: 42,
+    borderRadius: 22,
+    backgroundColor: c.soft,
+  },
+  counter: { gap: 0, backgroundColor: c.soft, borderRadius: 24, alignSelf: 'flex-start' },
+  raised: { backgroundColor: c.white, boxShadow: shadows.control },
+  step: { height: 38, width: 38, alignItems: 'center', justifyContent: 'center' },
   sold: {
     color: c.red,
     fontFamily: f.bold,
     fontSize: 14,
-    backgroundColor: '#FCE6DC',
+    backgroundColor: c.tint,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 12,
   },
-  block: { width: '100%', maxWidth: 620, padding: 20, gap: 20, alignSelf: 'center' },
+  block: { width: '100%', maxWidth: 620, padding: 16, gap: 14, alignSelf: 'center' },
   paper: {
-    backgroundColor: c.white,
-    borderRadius: 22,
-    padding: 20,
-    gap: 18,
-    borderColor: c.line,
-    borderWidth: 1,
+    backgroundColor: c.surface,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    padding: 18,
+    gap: 16,
+    boxShadow: shadows.paper,
   },
 });

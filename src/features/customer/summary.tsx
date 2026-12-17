@@ -1,15 +1,18 @@
-import { Image, ScrollView, View, Pressable, Text } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Pressable, Text, StyleSheet, ScrollView } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { colors as c, fonts as f, Button } from '../../ui/theme';
+import { colors as c, Button } from '../../ui/theme';
+import { Header, backToMenu } from '../../ui/navigation';
 import { photos } from '../../ui/photos';
 import { dish, money, price } from '../../domain/model';
 import { useBag } from '../../data/bag';
 import { useSession } from '../../data/session';
 import { SharedBag } from './group';
 import { Destination, Stepper, Receipt, s } from './common';
+import { Frankie } from './frankie';
+import { Checkout } from './checkout';
 
-export function Summary() {
+export function Summary({ page = false }: { page?: boolean }) {
   const { lines, requestId, address, clear, change } = useBag();
   const { state, send, busy } = useSession();
   const totals = price(lines);
@@ -21,67 +24,79 @@ export function Summary() {
     }
   }
   return (
-    <>
-      {lines.map(({ itemId, quantity }) => (
-        <View key={itemId} style={{ gap: 10 }}>
-          <View style={s.row}>
-            <Image
-              style={{ height: 48, width: 48, borderRadius: 12, marginRight: 5 }}
-              source={photos[itemId]}
-            />
-            <Text style={[s.strong, { flex: 1 }]}>{dish(itemId).name}</Text>
-            <Text style={s.strong}>{money(dish(itemId).price * quantity)}</Text>
-          </View>
-          <View style={s.between}>
-            {state.soldOut.includes(itemId) ? (
-              <Text style={s.sold}>Sold out</Text>
-            ) : (
-              <Stepper item={dish(itemId)} />
-            )}
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              hitSlop={6}
-              onPress={() => change(itemId, -quantity)}
-              style={{ paddingVertical: 10 }}
+    <Checkout
+      page={page}
+      actions={
+        <>
+          {unavailable ? (
+            <Text
+              accessibilityRole="alert"
+              style={[s.strong, { color: c.red, textAlign: 'center' }]}
             >
-              <Text style={{ fontFamily: f.bold, fontSize: 14, color: c.red }}>Remove</Text>
-            </Pressable>
+              Remove sold-out items to place your order.
+            </Text>
+          ) : null}
+          <Button
+            label="Place order"
+            detail={money(totals.total)}
+            tone="red"
+            onPress={place}
+            disabled={busy || unavailable}
+          />
+        </>
+      }
+    >
+      {page ? (
+        <View style={[s.paper, s.between, local.address]}>
+          <Destination full />
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Text style={s.hint}>Arrival</Text>
+            <Text style={s.strong}>25–35 min</Text>
           </View>
         </View>
-      ))}
-      <View style={s.rule}>
+      ) : null}
+      <View style={s.paper}>
+        <View style={s.row}>
+          <Frankie size={38} />
+          <Text style={[s.name, { flex: 1 }]}>Frankie’s</Text>
+          {page ? (
+            <Pressable style={local.more} onPress={backToMenu} accessibilityRole="button">
+              <Text style={[s.strong, { color: c.red }]}>Add items</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {lines.map(({ itemId, quantity }) => (
+          <View key={itemId} style={[s.rule, local.item]}>
+            <Image source={photos[itemId]} style={local.thumb} />
+            <View style={{ flex: 1, gap: 10 }}>
+              <View style={[s.between, { alignItems: 'flex-start' }]}>
+                <Text style={[s.strong, { flex: 1 }]}>{dish(itemId).name}</Text>
+                <Text style={s.strong}>{money(dish(itemId).price * quantity)}</Text>
+              </View>
+              <View style={[s.between, { flexWrap: 'wrap', gap: 5 }]}>
+                {state.soldOut.includes(itemId) ? (
+                  <Text style={s.sold}>Sold out</Text>
+                ) : (
+                  <Stepper item={dish(itemId)} />
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  hitSlop={5}
+                  onPress={() => change(itemId, -quantity)}
+                  style={local.more}
+                >
+                  <Text style={[s.hint, { fontSize: 13 }]}>Remove</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+      <View style={s.paper}>
         <Receipt totals={totals} />
       </View>
-      {unavailable ? (
-        <Text accessibilityRole="alert" style={[s.hint, { color: c.red }]}>
-          Remove sold-out items to place your order.
-        </Text>
-      ) : null}
-      <Pressable
-        disabled={busy || unavailable}
-        accessibilityState={{ disabled: busy || unavailable }}
-        accessibilityLabel="Place order"
-        accessibilityRole="button"
-        onPress={place}
-        style={({ pressed }) => [
-          s.between,
-          {
-            backgroundColor: c.red,
-            paddingHorizontal: 16,
-            paddingVertical: 16,
-            borderRadius: 17,
-            opacity: busy || unavailable ? 0.45 : pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        <Text style={[s.strong, { color: c.white }]}>Place order</Text>
-        <Text style={[s.strong, { color: c.white }]}>{money(totals.total)}</Text>
-      </Pressable>
-      <Text style={[s.hint, { textAlign: 'center', fontSize: 13 }]}>
-        Test order · No payment collected
-      </Text>
-    </>
+    </Checkout>
   );
 }
 
@@ -90,29 +105,41 @@ export function Bag() {
   const {
     state: { group },
   } = useSession();
-  const { bottom } = useSafeAreaInsets();
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: bottom + 20 }}>
-      <View style={s.block}>
-        <Text style={s.title}>{group ? 'Group bag' : 'Your bag'}</Text>
-        {group ? (
-          <View style={s.paper}>
-            <SharedBag group={group} />
+    <>
+      <Header title={group ? 'Group bag' : 'Your bag'} />
+      {group ? (
+        <SharedBag group={group} page />
+      ) : lines.length ? (
+        <Summary page />
+      ) : (
+        <ScrollView contentContainerStyle={local.empty}>
+          <View style={local.center}>
+            <Frankie size={106} />
+            <Text style={s.title}>Your bag is empty</Text>
+            <Text style={[s.hint, { textAlign: 'center' }]}>
+              Pick something from Frankie’s to get started.
+            </Text>
           </View>
-        ) : lines.length ? (
-          <>
-            <Destination />
-            <View style={s.paper}>
-              <Summary />
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={s.hint}>Your bag is empty.</Text>
-            <Button label="Browse menu" onPress={() => router.replace('/')} />
-          </>
-        )}
-      </View>
-    </ScrollView>
+          <Button label="Browse menu" onPress={backToMenu} />
+        </ScrollView>
+      )}
+    </>
   );
 }
+const local = StyleSheet.create({
+  address: { flexWrap: 'wrap', paddingVertical: 13 },
+  item: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  thumb: { width: 62, height: 68, borderRadius: 15, borderCurve: 'continuous' },
+  more: { minHeight: 38, justifyContent: 'center' },
+  empty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    padding: 24,
+    width: '100%',
+    maxWidth: 460,
+    gap: 30,
+  },
+  center: { alignItems: 'center', gap: 10 },
+});

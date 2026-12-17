@@ -1,114 +1,202 @@
 import { useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-  StyleSheet,
-} from 'react-native';
-import { router } from 'expo-router';
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { router, usePathname } from 'expo-router';
+import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bike, ChevronRight, Clock3, ShoppingBag } from 'lucide-react-native';
-import { colors as c, fonts as f } from '../../ui/theme';
+import { Button, colors as c, fonts as f, feedback, shadows } from '../../ui/theme';
+import { Header, barHeight } from '../../ui/navigation';
+import { Sheet } from '../../ui/sheet';
 import { photos } from '../../ui/photos';
 import { combinedLines, menu, money, price, restaurant, type Dish } from '../../domain/model';
 import { useBag } from '../../data/bag';
 import { useSession } from '../../data/session';
-import { Destination, Stepper, s } from './common';
+import { Counter, Destination, Stepper, s } from './common';
 import { Invite, GroupBanner, SharedBag } from './group';
 import { Summary } from './summary';
 import { labels } from './orders';
+import { Frankie } from './frankie';
 
 const categories = ['All', ...new Set(menu.map((d) => d.category))];
 
-function DishRow({ item }: { item: Dish }) {
+function DishDetail({ item, close }: { item: Dish; close: () => void }) {
+  const [quantity, setQuantity] = useState(1);
+  const { lines, change, locked } = useBag();
+  const { state, busy, message } = useSession();
+  const max = 99 - (lines.find((l) => l.itemId === item.id)?.quantity ?? 0);
+  const unavailable = state.soldOut.includes(item.id);
+  const reason = unavailable
+    ? 'Sold out'
+    : locked
+      ? 'Edit your items in the group bag to make changes.'
+      : !max
+        ? 'You have the maximum quantity.'
+        : null;
+  return (
+    <Sheet title={item.name} close={close}>
+      <Image source={photos[item.id]} style={m.detail} contentFit="cover" />
+      <Text style={[s.hint, { fontSize: 16, color: c.ink, lineHeight: 23 }]}>
+        {item.description}
+      </Text>
+      {reason ? (
+        <Text style={s.strong}>{reason}</Text>
+      ) : (
+        <>
+          <View style={s.between}>
+            <Text style={s.name}>{money(item.price)}</Text>
+            <Counter
+              item={item}
+              quantity={quantity}
+              min={1}
+              max={max}
+              disabled={busy}
+              change={(delta) => setQuantity((q) => q + delta)}
+            />
+          </View>
+          {message ? (
+            <Text accessibilityRole="alert" style={s.hint}>
+              {message}
+            </Text>
+          ) : null}
+          <Button
+            label="Add to bag"
+            detail={money(quantity * item.price)}
+            tone="red"
+            disabled={busy || quantity > max}
+            onPress={async () => {
+              if (await change(item.id, quantity)) close();
+            }}
+          />
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function DishRow({ item, open }: { item: Dish; open: () => void }) {
   const { state } = useSession();
   const sold = state.soldOut.includes(item.id);
-  const compact = useWindowDimensions().width < 365;
+  const { width } = useWindowDimensions();
+  const compact = width < 365;
+  const side = compact ? 104 : width >= 600 ? 148 : 122;
   return (
-    <View style={[local.dish, { gap: compact ? 10 : 20 }]}>
-      <View style={{ flex: 1, gap: 6 }}>
-        <Text style={s.name}>{item.name}</Text>
-        <Text style={s.hint}>{item.description}</Text>
-        <Text style={[s.strong, { marginTop: 4, color: sold ? c.red : c.ink }]}>
-          {sold ? 'Sold out' : money(item.price)}
-        </Text>
-      </View>
-      <View style={{ width: compact ? 98 : 116, alignItems: 'flex-end', marginBottom: 6 }}>
+    <View style={m.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'View ' + item.name}
+        onPress={open}
+        style={({ pressed }) => [m.dish, { gap: compact ? 12 : 18 }, pressed && s.pressed]}
+      >
+        <View style={m.copy}>
+          <Text style={[s.name, compact && { fontSize: 17 }]}>{item.name}</Text>
+          <Text numberOfLines={3} style={[s.hint, { fontSize: compact ? 13 : 14, lineHeight: 19 }]}>
+            {item.description}
+          </Text>
+          <Text style={[m.price, sold && { color: c.red }]}>
+            {sold ? 'Sold out' : money(item.price)}
+          </Text>
+        </View>
         <Image
           source={photos[item.id]}
-          style={{
-            width: '100%',
-            height: compact ? 94 : 110,
-            borderRadius: 19,
-            backgroundColor: c.line,
-            opacity: sold ? 0.55 : 1,
-          }}
+          style={[m.photo, { width: side, height: side * 0.94, opacity: sold ? 0.48 : 1 }]}
+          contentFit="cover"
         />
-        <View style={{ position: 'absolute', bottom: -9, right: -4 }}>
-          <Stepper item={item} />
+      </Pressable>
+      <View style={m.add}>
+        <Stepper item={item} raised />
+      </View>
+    </View>
+  );
+}
+
+function Restaurant({ compact }: { compact: boolean }) {
+  const {
+    state: { group },
+  } = useSession();
+  return (
+    <View style={m.intro}>
+      <View style={m.seal}>
+        <Frankie size={compact ? 74 : 92} />
+      </View>
+      <Text style={[m.title, compact && { fontSize: 35 }]}>{restaurant.name}</Text>
+      <Text style={m.location}>Pizzeria · Ossington, Toronto</Text>
+      <View style={[s.row, { gap: 14, flexWrap: 'wrap', marginTop: 12 }]}>
+        <View style={s.row}>
+          <Clock3 size={16} color={c.ink} />
+          <Text style={m.meta}>25–35 min</Text>
+        </View>
+        <View style={s.row}>
+          <Bike size={18} color={c.ink} />
+          <Text style={m.meta}>$2.99 delivery</Text>
         </View>
       </View>
+      {!group ? (
+        <View style={[s.between, { marginTop: 14, flexWrap: 'wrap', gap: 4 }]}>
+          <Destination />
+          <Invite />
+        </View>
+      ) : null}
     </View>
   );
 }
 
 export function Menu() {
   const [category, select] = useState('All');
+  const [selected, show] = useState<Dish>();
+  const [collapsed, collapse] = useState(false);
+  const path = usePathname();
+  const [scroll] = useState(() => new Animated.Value(0));
   const bag = useBag();
   const { state } = useSession();
   const { group } = state;
   const lines = group ? combinedLines(group.members) : bag.lines;
-  const { bottom } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 900;
-  const inset = width >= 650 ? 0 : -20;
+  const compact = width < 365;
+  const gutter = compact ? 16 : 20;
   const count = lines.reduce((sum, l) => sum + l.quantity, 0);
   const current = state.orders.find((o) => o.status !== 'delivered' && o.status !== 'cancelled');
+  const bagVisible = (count > 0 || !!group) && !wide;
+  const hero = top + Math.min(345, Math.max(175, Math.min(width * 0.63, height * 0.36)));
+  const edge = hero - top - barHeight - 28;
+  const progress = scroll.interpolate({
+    inputRange: [edge - 62, edge],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: bottom + 32 }}
+    <View style={m.screen}>
+      {path === '/' ? <StatusBar style={collapsed ? 'dark' : 'light'} /> : null}
+      <Header progress={progress} />
+      <Animated.ScrollView
+        contentInsetAdjustmentBehavior="never"
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scroll } } }], {
+          useNativeDriver: process.env.EXPO_OS !== 'web',
+          listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+            const isCollapsed = event.nativeEvent.contentOffset.y > edge - 28;
+            if (isCollapsed !== collapsed) collapse(isCollapsed);
+          },
+        })}
+        contentContainerStyle={{ paddingBottom: bottom + (bagVisible ? 96 : 28) }}
       >
-        <View style={[local.wrap, { paddingTop: wide ? 14 : 0 }]}>
+        <View style={{ height: hero }}>
+          <Image
+            source={photos.hero}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            accessibilityLabel="Fresh basil and tomato pizza at Frankie's"
+          />
+        </View>
+        <View style={[m.wrap, { paddingHorizontal: gutter }]}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Destination />
-            <View style={{ marginHorizontal: inset }}>
-              <Image
-                style={{
-                  width: '100%',
-                  height: Math.min(width * 0.47, wide ? 274 : 290),
-                  borderRadius: inset ? 0 : 25,
-                  backgroundColor: c.line,
-                }}
-                source={photos.hero}
-                accessibilityLabel="Fresh basil and tomato pizza at Frankie's"
-              />
-            </View>
-            <View style={{ gap: 7, paddingTop: 19, paddingBottom: 21 }}>
-              <Text style={local.kicker}>OSSINGTON · TORONTO</Text>
-              <View style={[s.between, { flexWrap: 'wrap', gap: 6 }]}>
-                <Text style={[local.heading, width < 378 && { fontSize: 33 }]}>
-                  {restaurant.name}
-                </Text>
-                {!group ? <Invite /> : null}
-              </View>
-              <View style={[s.row, { gap: 15, flexWrap: 'wrap' }]}>
-                <View style={s.row}>
-                  <Clock3 size={17} color={c.muted} />
-                  <Text style={s.hint}>25–35 min</Text>
-                </View>
-                <View style={s.row}>
-                  <Bike size={19} color={c.muted} />
-                  <Text style={s.hint}>$2.99 delivery</Text>
-                </View>
-              </View>
-            </View>
+            <Restaurant compact={compact} />
             {group && !wide ? (
-              <View style={{ marginBottom: 12 }}>
+              <View style={{ marginTop: 16 }}>
                 <GroupBanner group={group} />
               </View>
             ) : null}
@@ -116,41 +204,35 @@ export function Menu() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/orders')}
-                style={[s.between, local.notice]}
+                style={[s.between, m.notice]}
               >
                 <Text style={[s.strong, { color: c.green, flexShrink: 1 }]}>
                   Order #{current.id} ·{' '}
-                  {current.delivery?.issue ? 'Delivery paused' : labels[current.status]}
+                  {current.delivery?.issue && !current.delivery.reply
+                    ? 'Delivery paused'
+                    : labels[current.status]}
                 </Text>
                 <ChevronRight size={18} color={c.green} />
               </Pressable>
             ) : null}
-            <View
-              style={{
-                flexDirection: 'row',
-                gap: width < 365 ? 4 : 6,
-                flexWrap: 'wrap',
-                paddingBottom: 4,
-              }}
-            >
+            <View style={m.categories}>
               {categories.map((name) => (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected: category === name }}
                   key={name}
-                  onPress={() => select(name)}
-                  style={[
-                    local.pill,
-                    { paddingHorizontal: width < 365 ? 7 : width < 420 ? 11 : 16 },
-                    category === name && { backgroundColor: c.ink, borderColor: c.ink },
-                  ]}
+                  onPress={() => {
+                    feedback();
+                    select(name);
+                  }}
+                  style={[m.tab, category === name && m.selected]}
                 >
                   <Text
-                    style={{
-                      fontFamily: f.bold,
-                      fontSize: width < 365 ? 12 : 14,
-                      color: category === name ? c.paper : c.ink,
-                    }}
+                    style={[
+                      m.tabText,
+                      { fontSize: compact ? 14 : 16 },
+                      category === name && { color: c.red },
+                    ]}
                   >
                     {name}
                   </Text>
@@ -160,86 +242,146 @@ export function Menu() {
             {menu
               .filter((item) => category === 'All' || item.category === category)
               .map((item) => (
-                <DishRow item={item} key={item.id} />
+                <DishRow item={item} key={item.id} open={() => show(item)} />
               ))}
           </View>
           {wide ? (
-            <View style={{ width: 342, paddingTop: 44 }}>
-              <View style={s.paper}>
-                <View style={s.between}>
-                  <Text style={[s.title, { fontSize: 27 }]}>
-                    {group ? 'Group bag' : 'Your bag'}
-                  </Text>
-                  <ShoppingBag color={c.ink} size={22} />
-                </View>
-                {group ? (
-                  <SharedBag group={group} />
-                ) : count ? (
-                  <Summary />
-                ) : (
-                  <Text style={s.hint}>Add something from Frankie’s to get started.</Text>
-                )}
+            <View style={m.sidebar}>
+              <View style={s.between}>
+                <Text style={[s.title, { fontSize: 26 }]}>{group ? 'Group bag' : 'Your bag'}</Text>
+                <ShoppingBag color={c.ink} size={22} />
               </View>
+              {group ? (
+                <SharedBag group={group} />
+              ) : count ? (
+                <Summary />
+              ) : (
+                <Text style={s.hint}>Add something from Frankie’s to get started.</Text>
+              )}
             </View>
           ) : null}
         </View>
-      </ScrollView>
-      {(count > 0 || group) && !wide ? (
-        <View
-          style={{
-            paddingHorizontal: 18,
-            paddingTop: 12,
-            paddingBottom: Math.max(bottom, 14),
-            borderTopWidth: 1,
-            borderColor: c.line,
-          }}
+      </Animated.ScrollView>
+      {selected ? <DishDetail item={selected} close={() => show(undefined)} /> : null}
+      {bagVisible ? (
+        <LinearGradient
+          colors={['#FFFFFF00', c.surface, c.surface]}
+          locations={[0, 0.55, 1]}
+          style={[m.dock, { paddingBottom: Math.max(bottom, 16) }]}
+          pointerEvents="box-none"
         >
           <Pressable
             onPress={() => router.push('/bag')}
             accessibilityLabel="View bag"
             accessibilityRole="button"
-            style={({ pressed }) => [s.between, local.cta, { opacity: pressed ? 0.85 : 1 }]}
+            style={({ pressed }) => [s.between, m.cta, pressed && { opacity: 0.9 }]}
           >
             <View style={[s.row, { gap: 10 }]}>
-              <ShoppingBag size={21} color={c.white} />
-              <Text style={local.ctaText}>
-                {group ? 'Group bag' : 'View bag'} · {count}
-              </Text>
+              <View style={m.badge}>
+                <Text style={[m.ctaText, { fontSize: 15 }]}>{count}</Text>
+              </View>
+              <Text style={m.ctaText}>{group ? 'Group bag' : 'View bag'}</Text>
             </View>
-            <Text style={local.ctaText}>{bag.locked ? 'Ready' : money(price(lines).subtotal)}</Text>
+            <Text style={m.ctaText}>{bag.locked ? 'Ready' : money(price(lines).subtotal)}</Text>
           </Pressable>
-        </View>
+        </LinearGradient>
       ) : null}
     </View>
   );
 }
-const local = StyleSheet.create({
+const m = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: c.surface },
   wrap: {
+    marginTop: -25,
+    paddingTop: 18,
     flexDirection: 'row',
-    gap: 42,
+    gap: 44,
     width: '100%',
-    maxWidth: 1152,
-    paddingHorizontal: 20,
+    maxWidth: 1120,
     alignSelf: 'center',
+    backgroundColor: c.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
-  heading: { fontSize: 42, lineHeight: 47, fontFamily: f.serif, letterSpacing: -2, color: c.ink },
-  kicker: { fontSize: 11, letterSpacing: 1.7, fontFamily: f.black, color: c.red },
-  pill: {
-    paddingHorizontal: 16,
-    minHeight: 39,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: c.line,
-    justifyContent: 'center',
+  intro: { paddingBottom: 2 },
+  title: {
+    fontSize: 40,
+    lineHeight: 47,
+    fontFamily: f.black,
+    letterSpacing: -2,
+    color: c.ink,
+    paddingRight: 74,
   },
-  dish: {
+  location: { fontFamily: f.medium, fontSize: 15, color: c.muted, letterSpacing: -0.25 },
+  meta: { fontFamily: f.medium, fontSize: 14, letterSpacing: -0.15, color: c.ink },
+  seal: { position: 'absolute', right: 0, top: -61 },
+  categories: {
     flexDirection: 'row',
-    paddingVertical: 21,
-    alignItems: 'center',
-    borderBottomColor: c.line,
+    justifyContent: 'space-between',
     borderBottomWidth: 1,
+    borderBottomColor: c.line,
+    marginTop: 12,
+    flexWrap: 'wrap',
   },
-  cta: { backgroundColor: c.red, paddingHorizontal: 20, borderRadius: 19, minHeight: 56 },
-  ctaText: { fontFamily: f.bold, color: c.white, fontSize: 17 },
-  notice: { backgroundColor: c.sage, padding: 14, borderRadius: 16, marginBottom: 16 },
+  tab: {
+    minHeight: 48,
+    minWidth: 34,
+    paddingHorizontal: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+    marginBottom: -1,
+  },
+  selected: { borderBottomColor: c.red },
+  tabText: { fontFamily: f.bold, letterSpacing: -0.35, color: c.muted },
+  row: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  dish: { flexDirection: 'row', paddingTop: 20, paddingBottom: 24, alignItems: 'center' },
+  copy: { flex: 1, gap: 5 },
+  price: { fontSize: 16, fontFamily: f.bold, letterSpacing: -0.4, color: c.ink, marginTop: 5 },
+  photo: { borderRadius: 20, borderCurve: 'continuous', backgroundColor: c.paper },
+  add: { position: 'absolute', right: 5, bottom: 17 },
+  detail: { width: '100%', aspectRatio: 1.55, borderRadius: 20, backgroundColor: c.soft },
+  sidebar: {
+    width: 355,
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    padding: 18,
+    borderRadius: 26,
+    gap: 16,
+    backgroundColor: c.paper,
+  },
+  dock: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingTop: 20,
+    paddingHorizontal: 16,
+  },
+  cta: {
+    backgroundColor: c.red,
+    paddingLeft: 16,
+    paddingRight: 22,
+    borderRadius: 30,
+    minHeight: 58,
+    boxShadow: shadows.action,
+  },
+  badge: {
+    minWidth: 29,
+    minHeight: 29,
+    borderRadius: 16,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#A62514',
+  },
+  ctaText: {
+    fontFamily: f.bold,
+    color: c.white,
+    fontSize: 17,
+    letterSpacing: -0.35,
+    fontVariant: ['tabular-nums'],
+  },
+  notice: { backgroundColor: c.sage, padding: 14, borderRadius: 16, marginTop: 12 },
 });

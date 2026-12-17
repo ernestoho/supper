@@ -17,7 +17,7 @@ type Bag = { lines: Line[]; address: string; requestId: string };
 const Context = createContext<
   | null
   | (Bag & {
-      change: (id: ItemId, delta: number) => void;
+      change: (id: ItemId, delta: number) => Promise<boolean>;
       deliverTo: (address: string) => void;
       clear: () => void;
     })
@@ -29,9 +29,10 @@ export function BagProvider({ children }: { children: ReactNode }) {
     lines: [],
     requestId: randomUUID(),
   }));
-  function change(itemId: ItemId, delta: number) {
+  async function change(itemId: ItemId, delta: number) {
     const requestId = randomUUID();
     set((prev) => ({ ...prev, requestId, lines: adjust(prev.lines, itemId, delta) }));
+    return true;
   }
   function deliverTo(address: string) {
     set({ ...bag, address, requestId: randomUUID() });
@@ -57,14 +58,14 @@ export function useBag() {
     address: group.address,
     lines: me.lines,
     locked: me.ready,
-    change: (id: ItemId, delta: number) => {
-      if (!me.ready)
-        void send({
-          type: 'setItems',
-          code: group.code,
-          version: me.version,
-          lines: adjust(me.lines, id, delta),
-        });
+    change: async (id: ItemId, delta: number) => {
+      if (me.ready) return false;
+      return send({
+        type: 'setItems',
+        code: group.code,
+        version: me.version,
+        lines: adjust(me.lines, id, delta),
+      });
     },
   };
 }

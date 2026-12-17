@@ -17,12 +17,14 @@ const text = (frame: FrameLocator, value: string) =>
 
 async function capture(page: Page, shot: string) {
   await Promise.all(
-    page.frames().map((f) =>
-      f.evaluate(async () => {
+    page.frames().map(async (f) => {
+      // hidden seats defer loading their photos until they come into view.
+      if (f.parentFrame() && !(await (await f.frameElement()).isVisible())) return;
+      await f.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all(Array.from(document.images, (image) => image.decode()));
-      }),
-    ),
+      });
+    }),
   );
   await page.screenshot({ path: 'artifacts/table/' + shot + '.png', animations: 'disabled' });
 }
