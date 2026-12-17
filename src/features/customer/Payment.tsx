@@ -1,77 +1,67 @@
 import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { WalletCards, ChevronDown } from 'lucide-react-native';
+import { CreditCard, CircleCheck, Clock3, ChevronRight } from 'lucide-react-native';
 import { dish, money, type Order, type Share, type ShareLine } from '../../domain/model';
 import { useSession } from '../../data/session';
-import { Button, colors } from '../../ui/theme';
+import { Button, colors, feedback } from '../../ui/theme';
 import { Sheet } from '../../ui/sheet';
 import { s } from './common';
+import { ReceiptRow, ItemRow, r } from './receipt-row';
 
 export function Payment({ order, share }: { order: Order; share: Share }) {
   const [open, setOpen] = useState(false);
   const [missing, setMissing] = useState<ShareLine>();
-  const { busy, send } = useSession();
+  const { busy, send, message } = useSession();
   const close = () => setMissing(undefined);
   const pending = share.lines.some((line) => line.state === 'reported');
   const net = share.total - share.refunded;
   const delivered = order.status === 'delivered';
   const canReport = delivered && share.lines.some((line) => !line.state);
   async function report(line: ShareLine) {
-    close();
-    await send({ type: 'reportMissing', orderId: order.id, itemId: line.itemId });
+    if (await send({ type: 'reportMissing', orderId: order.id, itemId: line.itemId })) close();
   }
   return (
-    <View
-      style={{
-        backgroundColor: colors.paper,
-        borderRadius: 16,
-        paddingHorizontal: 14,
-        gap: 10,
-        paddingVertical: 10,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Your payment"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={[s.row, { minHeight: 42, gap: 8 }]}
-      >
-        <WalletCards color={colors.green} size={20} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.strong}>Your share</Text>
-          <Text style={s.hint}>Test payment</Text>
-        </View>
-        <Text style={[s.name, { color: colors.green }]}>{money(net)}</Text>
-        <ChevronDown
-          size={16}
-          color={colors.green}
-          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
-        />
-      </Pressable>
+    <View style={r.section}>
+      <ReceiptRow
+        icon={CreditCard}
+        title="Your share"
+        subtitle="Test payment"
+        amount={net}
+        label="Your payment"
+        open={open}
+        toggle={() => setOpen(!open)}
+      />
       {pending ? (
-        <Text accessibilityLiveRegion="polite" style={[s.strong, { color: '#794609' }]}>
-          Waiting for kitchen review
-        </Text>
+        <View style={[s.row, { paddingBottom: 13 }]}>
+          <Clock3 size={17} color={colors.muted} />
+          <Text accessibilityLiveRegion="polite" style={[r.item, { flex: 1 }]}>
+            Waiting for kitchen review
+          </Text>
+        </View>
       ) : null}
       {share.refunded > 0 ? (
-        <Text accessibilityLiveRegion="polite" style={[s.strong, { color: colors.green }]}>
-          {money(share.refunded)} refunded to you
-        </Text>
+        <View style={[s.row, { paddingBottom: 13 }]}>
+          <CircleCheck size={18} color={colors.green} />
+          <Text accessibilityLiveRegion="polite" style={[r.item, { flex: 1, color: colors.green }]}>
+            {money(share.refunded)} refunded to you
+          </Text>
+        </View>
       ) : null}
       {open ? (
-        <View style={[s.rule, { gap: 14 }]}>
-          <Text style={s.hint}>{share.name} · Tax included</Text>
+        <View style={[r.divider, r.details]}>
+          <Text style={r.meta}>{share.name} · Tax included</Text>
           {share.lines.map((line) => (
-            <View key={line.itemId} style={{ gap: 5 }}>
-              <View style={s.between}>
-                <Text style={[s.strong, { flex: 1 }]}>
-                  {line.quantity} × {dish(line.itemId).name}
-                </Text>
-                <Text style={s.strong}>{money(line.amount)}</Text>
-              </View>
+            <ItemRow key={line.itemId} line={line} amount={line.amount}>
               {line.state ? (
-                <Text style={s.hint}>
+                <Text
+                  style={[
+                    r.meta,
+                    {
+                      color: line.state === 'refunded' ? colors.green : colors.muted,
+                      marginTop: 3,
+                    },
+                  ]}
+                >
                   {line.state === 'reported' ? 'Reported missing' : 'Refunded'}
                 </Text>
               ) : delivered ? (
@@ -79,49 +69,68 @@ export function Payment({ order, share }: { order: Order; share: Share }) {
                   accessibilityRole="button"
                   accessibilityLabel={'Report missing ' + dish(line.itemId).name}
                   disabled={busy}
-                  onPress={() => setMissing(line)}
-                  style={{ justifyContent: 'center', minHeight: 44 }}
+                  onPress={() => {
+                    feedback();
+                    setMissing(line);
+                  }}
+                  style={({ pressed }) => ({
+                    minHeight: 44,
+                    justifyContent: 'center',
+                    alignSelf: 'flex-start',
+                    opacity: busy || pressed ? 0.5 : 1,
+                  })}
                 >
-                  <Text style={[s.strong, { color: colors.red }]}>Report missing</Text>
+                  <Text style={r.link}>Report missing</Text>
                 </Pressable>
               ) : null}
-            </View>
+            </ItemRow>
           ))}
           {share.delivery > 0 ? (
             <View style={s.between}>
-              <Text style={[s.hint, { flex: 1 }]}>Delivery incl. tax &amp; rounding</Text>
-              <Text style={s.strong}>{money(share.delivery)}</Text>
+              <Text style={[r.meta, { flex: 1 }]}>Delivery incl. tax &amp; rounding</Text>
+              <Text style={r.item}>{money(share.delivery)}</Text>
             </View>
           ) : null}
           {share.refunded > 0 ? (
-            <View style={s.between}>
-              <Text style={s.hint}>Original share</Text>
-              <Text style={s.strong}>{money(share.total)}</Text>
+            <View style={[s.between, r.divider, { paddingTop: 14 }]}>
+              <Text style={r.meta}>Original share</Text>
+              <Text style={r.meta}>{money(share.total)}</Text>
             </View>
           ) : null}
         </View>
       ) : canReport ? (
         <Pressable
           accessibilityRole="button"
-          style={{ minHeight: 42, justifyContent: 'center' }}
-          onPress={() => setOpen(true)}
+          onPress={() => {
+            feedback();
+            setOpen(true);
+          }}
+          style={({ pressed }) => [
+            s.between,
+            r.divider,
+            { minHeight: 50, opacity: pressed ? 0.6 : 1 },
+          ]}
         >
-          <Text style={[s.strong, { color: colors.green }]}>Missing an item?</Text>
+          <Text style={[r.item, { flex: 1 }]}>Missing an item?</Text>
+          <ChevronRight color={colors.muted} size={16} />
         </Pressable>
       ) : null}
       {missing ? (
-        <Sheet title="Report missing items?" close={close}>
-          <Text style={s.name}>
-            {missing.quantity} × {dish(missing.itemId).name}
-          </Text>
+        <Sheet title="Request refund?" close={close}>
+          <ItemRow line={missing} amount={missing.amount} />
           <Text style={s.hint}>
-            Ask the kitchen to refund {money(missing.amount)} for this entire line on your test
-            receipt. Other guests keep their items.
+            Report {missing.quantity > 1 ? 'all ' + missing.quantity + ' items' : 'this item'}{' '}
+            missing to the kitchen. The refund includes tax and only applies to your test payment.
           </Text>
+          {message ? (
+            <Text accessibilityRole="alert" style={r.link}>
+              {message}
+            </Text>
+          ) : null}
           <Button
             label="Send report"
             disabled={busy}
-            tone="green"
+            tone="ink"
             onPress={() => void report(missing)}
           />
           <Button label="Go back" tone="soft" onPress={close} />
