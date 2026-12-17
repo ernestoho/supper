@@ -78,6 +78,16 @@ async function rehearse(page: Page) {
     await capture(page, 'seats-' + size);
   }
 
+  const toggleSteps = page.getByRole('button', { name: 'Show steps' });
+  await toggleSteps.click();
+  await page.locator('#steps').waitFor();
+  await page.getByRole('button', { name: 'Hide steps' }).click();
+  await page.locator('#steps').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await verifyRoles(page, layouts[6]);
+  await capture(page, 'laptop');
+  await page.setViewportSize(wide);
+
   const independentCouriers = await page.evaluate(() => {
     const couriers = Object.keys(localStorage)
       .filter((key) => /^supper-seat-[45]\.supper\.courier\./.test(key))

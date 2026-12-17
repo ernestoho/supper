@@ -360,7 +360,13 @@ export function Courier({ state, busy, send }: Props) {
       >
         {!wide && (
           <View
-            style={{ flexGrow: 1, minHeight: Math.max(width * 0.56, Math.min(height * 0.3, 320)) }}
+            style={{
+              flexGrow: 1,
+              minHeight:
+                height < 540
+                  ? Math.max(144, height * 0.4)
+                  : Math.max(width * 0.56, Math.min(height * 0.3, 320)),
+            }}
           >
             {map}
           </View>
