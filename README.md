@@ -2,7 +2,7 @@
 
 Supper is an Expo Router app for rehearsing a delivery across multiple devices. A host orders for a group at Frankie's, a fictional Toronto restaurant. The kitchen and courier work from the same order. Pick a role in the header or open a role directly.
 
-The solo delivery flow lives on `main`. Review the group ordering feature with `git diff main...feat/group-orders`. The feature spans the customer bag, inventory checks, order placement, receipt access and delivery. The kitchen and courier still receive an ordinary ticket.
+The latest version lives on `main`. Review the original [group ordering change](https://github.com/rami-maalouf/supper/compare/solo-order...feat/group-orders) with `git diff solo-order...feat/group-orders`. It spans the customer bag, inventory checks, order placement, receipt access and delivery. The kitchen and courier still receive an ordinary ticket.
 
 ## Try it on one computer
 
@@ -20,6 +20,10 @@ Open [the service table](http://127.0.0.1:8787/table.html) and select **All five
 5. In **Kitchen**, accept the ticket and mark it ready. On **Courier**, accept the delivery, confirm pickup, then confirm delivery. Check the order number and status across all five screens. Turn Wild mushroom back on before the next take.
 
 The service stores sessions, groups, stock and orders in `.supper/orders.sqlite`. To start a fresh rehearsal without deleting earlier takes, stop the preview and run `SUPPER_DB=.supper/take-2.sqlite bun run preview` with an unused filename. A personal bag stays in memory. Group items persist on the server.
+
+## Recover a delivery
+
+Select **Six seats** on the table. Let the first courier accept the job, then release it before pickup. Only the other courier can take it now. After pickup, choose **Report a problem** and **No building access**. The host can choose **Meet outside**. Guests can see the reply. The courier must retry before confirming the handoff. Try reloading a screen mid-delivery to verify the recovery survives a restart.
 
 ## Run on Expo Simulators
 

@@ -12,8 +12,5 @@
       ]
     }
   },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx"
-  ]
+  "include": ["src", "server", "scripts", "tests"]
 }

@@ -44,7 +44,7 @@ export function snapshot(token: string, command?: Command) {
 
 export async function connect(role: Role, code: string) {
   const seat =
-    Platform.OS === 'web' && /^supper-seat-[0-4]$/.test(window.name) ? window.name + '.' : '';
+    Platform.OS === 'web' && /^supper-seat-[0-5]$/.test(window.name) ? window.name + '.' : '';
   const key = seat + 'supper.' + role + '.' + origin.replace(/[^\w.-]/g, '_');
   const saved =
     Platform.OS === 'web' ? localStorage.getItem(key) : await SecureStore.getItemAsync(key);

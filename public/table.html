@@ -2,58 +2,71 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Supper · The table</title>
+  <title>Supper · Service table</title>
   <style>
     * {
       box-sizing: border-box;
     }
     body {
+      --gutter: clamp(12px, 1.5vw, 28px);
+      --gap: clamp(10px, 0.9vw, 18px);
       margin: 0;
       background: #efeae1;
-      color: #211e1b;
+      color: #201f1c;
       font:
-        15px/1.45 system-ui,
+        15px/1.4 system-ui,
         sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      min-height: 660px;
     }
     header {
-      padding: 16px 2vw;
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
+      padding: 12px var(--gutter);
       border-bottom: 1px solid #dcd6ca;
       background: #fbf8f1;
       flex-wrap: wrap;
     }
     img {
-      border-radius: 12px;
+      border-radius: 11px;
     }
     h1 {
-      font: bold 25px Georgia;
+      font:
+        bold 25px Georgia,
+        serif;
       letter-spacing: -1px;
-      margin: 0;
+      margin: 0 auto 0 0;
     }
     select {
-      margin-left: auto;
-      font: inherit;
-      font-weight: 600;
-      background: white;
+      max-width: 100%;
+      min-height: 42px;
+      font:
+        600 14px system-ui,
+        sans-serif;
+      background: #fff;
       color: inherit;
-      padding: 9px 12px;
+      padding: 8px 10px;
       border: 1px solid #dcd6ca;
-      border-radius: 14px;
+      border-radius: 12px;
     }
     ol {
-      display: flex;
-      gap: 16px 30px;
-      margin: 12px 2vw 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px 24px;
+      margin: 14px var(--gutter) 0;
+      padding: 0;
       list-style: none;
       counter-reset: step;
-      flex-wrap: wrap;
       font-size: 14px;
       color: #504b42;
     }
-    ol {
-      padding: 0;
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
     }
     li::before {
       counter-increment: step;
@@ -62,99 +75,199 @@
       color: white;
       display: inline-grid;
       place-items: center;
+      flex: none;
       width: 21px;
       height: 21px;
       font-size: 12px;
       font-weight: 700;
       border-radius: 50%;
-      margin-right: 8px;
     }
     main {
       display: flex;
-      gap: 16px;
-      padding: 16px 2vw 24px;
-      overflow: auto;
-      justify-content: safe center;
+      flex: 1;
+      min-height: 450px;
+      margin: 16px var(--gutter) 20px;
+      justify-content: center;
+      gap: var(--gap);
+    }
+    main.double {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 370px));
+      grid-template-rows: repeat(2, minmax(375px, 1fr));
+      margin-block: 8px 14px;
+      gap: 10px var(--gap);
+    }
+    .double section {
+      max-width: none;
+    }
+    .double h2 {
+      margin-bottom: 5px;
     }
     section {
-      flex-shrink: 0;
+      flex: 1;
+      min-width: 0;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+    }
+    [hidden] {
+      display: none;
     }
     h2 {
-      margin: 0 0 10px 4px;
+      margin: 0 0 8px 4px;
       font-size: 15px;
       letter-spacing: -0.3px;
     }
-    div {
-      border-radius: 20px;
+    .screen {
+      flex: 1;
+      position: relative;
       overflow: hidden;
+      border-radius: 19px;
       box-shadow:
         0 4px 15px #3727130b,
         0 0 0 1px #38200f1a;
     }
     iframe {
       border: 0;
-      display: block;
+      position: absolute;
+      left: 0;
+      top: 0;
       background: #fbf8f1;
       transform-origin: top left;
     }
+    @media (max-width: 1020px) {
+      ol {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      section {
+        max-width: none;
+      }
+    }
+    @media (max-width: 600px) {
+      header {
+        gap: 8px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      select {
+        flex: 1;
+        min-width: 0;
+      }
+      #mode {
+        order: 1;
+        flex-basis: 100%;
+      }
+      ol {
+        font-size: 13px;
+        gap: 6px 10px;
+      }
+      li {
+        gap: 6px;
+      }
+      main {
+        margin-top: 10px;
+      }
+    }
   </style>
   <header>
-    <img src="/favicon.ico" alt="" width="40" height="40" />
+    <img src="/favicon.ico" alt="" width="38" height="38" />
     <h1>Service table</h1>
-    <select aria-label="Workspaces">
+    <select id="mode" aria-label="Workspaces">
       <option value="4">Host, guest, kitchen &amp; courier</option>
       <option value="5">All five seats</option>
+      <option value="6">Six seats · Courier reassignment</option>
       <option value="3">Solo order</option>
     </select>
+    <select id="seat" aria-label="Show seat" hidden></select>
   </header>
-  <ol>
-    <li>Start a group on the host’s menu.</li>
-    <li>Join with the code on each guest phone.</li>
-    <li>Mark guests ready, then place the order.</li>
-    <li>Hand off to the kitchen and courier.</li>
-  </ol>
+  <ol aria-live="polite"></ol>
   <main></main>
   <script>
-    const main = document.querySelector('main');
-    const select = document.querySelector('select');
+    const table = document.querySelector('main');
+    const mode = document.querySelector('#mode');
+    const seat = document.querySelector('#seat');
     const steps = document.querySelector('ol');
-    const names = ['Host', 'Guest 1', 'Guest 2', 'Kitchen', 'Courier'];
-    const paths = ['/', '/', '/', '/kitchen', '/courier'];
-    const panels = names.map((label, index) => {
+    const positions = [
+      ['Host', '/', 3],
+      ['Guest 1', '/', 4],
+      ['Guest 2', '/', 5],
+      ['Kitchen', '/kitchen', 3],
+      ['Courier', '/courier', 3],
+      ['Courier 2', '/courier', 6],
+    ];
+    const panels = positions.map(([label, path, minimum], index) => {
       const panel = document.createElement('section');
       const title = document.createElement('h2');
       title.textContent = label;
       const frame = document.createElement('iframe');
       frame.title = label;
       frame.name = 'supper-seat-' + index;
-      frame.src = paths[index];
       const wrap = document.createElement('div');
+      wrap.className = 'screen';
       wrap.append(frame);
       panel.append(title, wrap);
-      main.append(panel);
-      return { panel, wrap, frame };
+      table.append(panel);
+      new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        if (!width) return;
+        const scale = Math.min(1, width / 328, Math.max(0.85, height / 430));
+        frame.width = Math.ceil(width / scale);
+        frame.height = Math.ceil(height / scale);
+        frame.style.transform = 'scale(' + scale + ')';
+      }).observe(wrap);
+      return { panel, frame, path, label, minimum };
     });
     function layout() {
-      const seats = Number(select.value);
-      steps.hidden = seats === 3;
-      steps.style.display = steps.hidden ? 'none' : 'flex';
-      const space = innerHeight - main.offsetTop - 74;
-      const scale = Math.min(
-        1,
-        Math.max(0.68, (innerWidth * 0.96 - (seats - 1) * 16) / (390 * seats)),
-      );
-      const height = Math.max(630, Math.floor(space / scale));
-      panels.forEach(({ panel, wrap, frame }, index) => {
-        panel.hidden = (index === 1 && seats < 4) || (index === 2 && seats < 5);
-        wrap.style.width = 390 * scale + 'px';
-        wrap.style.height = height * scale + 'px';
-        frame.width = 390;
-        frame.height = height;
-        frame.style.transform = 'scale(' + scale + ')';
+      const active = panels.filter(({ minimum }) => minimum <= Number(mode.value));
+      const gap = parseFloat(getComputedStyle(table).gap);
+      const columns = Math.max(1, Math.floor((table.clientWidth + gap) / (268 + gap)));
+      const double = active.length === 6 && columns >= 3 && columns < 6;
+      table.classList.toggle('double', double);
+      const slots = double ? 6 : columns;
+      seat.hidden = slots >= active.length;
+      const focus = active.findIndex(({ label }) => label === seat.value);
+      const start = Math.max(0, Math.min(focus, active.length - slots));
+      const visible = active.slice(start, start + slots);
+      panels.forEach((item) => {
+        item.panel.hidden = !visible.includes(item);
+        if (!item.panel.hidden && !item.frame.hasAttribute('src')) item.frame.src = item.path;
       });
     }
-    select.onchange = layout;
+    function changeMode() {
+      const seats = Number(mode.value);
+      const instructions =
+        seats === 6
+          ? [
+              'Start a group. Both guests join by code and add a dish.',
+              'Mark guests ready. Place the order, then accept and mark ready in Kitchen.',
+              'In Courier, accept the delivery, then release it before pickup.',
+              'In Courier 2, accept the delivery, confirm pickup and deliver.',
+            ]
+          : [
+              'Start a group on the host’s menu.',
+              'Join with the code on each guest phone.',
+              'Mark guests ready, then place the order.',
+              'Hand off to the kitchen and courier.',
+            ];
+      steps.hidden = seats === 3;
+      steps.replaceChildren(
+        ...instructions.map((text) => {
+          const item = document.createElement('li');
+          item.textContent = text;
+          return item;
+        }),
+      );
+      seat.replaceChildren(
+        ...panels
+          .filter(({ minimum }) => minimum <= seats)
+          .map(({ label }) => new Option('Show ' + label, label)),
+      );
+      layout();
+    }
+    mode.onchange = changeMode;
+    seat.onchange = layout;
     window.onresize = layout;
-    layout();
+    changeMode();
   </script>
 </html>

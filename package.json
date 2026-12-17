@@ -13,7 +13,7 @@
     "test": "bun test",
     "export:web": "expo export --platform web",
     "preview": "SUPPER_WEB_DIR=dist bun server/index.ts",
-    "rehearse": "bun run export:web && bun scripts/rehearse.ts && bun scripts/group.ts",
+    "rehearse": "bun run export:web && bun scripts/rehearse.ts && bun scripts/group.ts && bun scripts/recovery.ts && bun scripts/table.ts",
     "record": "bun run export:web && RECORD=1 bun scripts/group.ts",
     "table": "bun run export:web && bun run preview"
   },
