@@ -1,6 +1,5 @@
-import type { ImageSourcePropType } from 'react-native';
 import type { ItemId } from '../domain/model';
-export const photos: Record<ItemId | 'hero', ImageSourcePropType> = {
+export const photos: Record<ItemId | 'hero', number> = {
   hero: require('../../assets/food/hero.jpg'),
   margherita: require('../../assets/food/margherita.jpg'),
   pepperoni: require('../../assets/food/pepperoni.jpg'),
