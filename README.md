@@ -5,9 +5,9 @@ Two people order the same pizza. Only one gets it. Can the kitchen refund the ri
 Supper is an Expo Router app for testing a group delivery across six independent sessions. Follow [one order from checkout to refund](#split-the-bill-and-refund-a-missing-pizza) as the host, two guests, the kitchen and two couriers. You can run every role in one browser or connect Expo Simulators to the same local service.
 
 <p align="center">
-  <img src="docs/paused.png" width="31%" alt="The host can meet the courier outside after a failed delivery attempt.">
-  <img src="docs/reply.png" width="31%" alt="The replacement courier sees the host's reply and can retry delivery.">
-  <img src="docs/refunded.png" width="31%" alt="Mina's receipt shows a $20.28 pizza refund and $5.60 left for lemonade.">
+  <img src="docs/menu.png" width="31%" alt="Frankie's menu with a winking pizza seal, delivery address and group ordering.">
+  <img src="docs/preparing.png" width="31%" alt="The illustrated order tracker shows a steaming pizza when the kitchen accepts the order.">
+  <img src="docs/transit.png" width="31%" alt="The courier's illustrated route from the restaurant to the customer.">
 </p>
 
 The latest version lives on `main`. Review the original [group ordering change](https://github.com/rami-maalouf/supper/compare/solo-order...feat/group-orders) with `git diff solo-order...feat/group-orders`. It spans the customer bag, inventory checks, order placement, receipt access and delivery. The kitchen and courier still receive an ordinary ticket.
@@ -19,7 +19,9 @@ bun install --frozen-lockfile
 bun run table
 ```
 
-Open [the service table](http://127.0.0.1:8787/table.html). Each seat keeps a separate session across reloads. On narrow screens, use the seat picker to switch views. You can run both scenarios below without an Expo account.
+Open [the service table](http://127.0.0.1:8787/table.html). Each seat keeps a separate session across reloads. Use **Show steps** for reminders and the seat picker on narrow screens. Both scenarios below work without an Expo account.
+
+Tap a dish to see the full photo, pick a quantity and check the price. Tap **+** on the photo to add one directly. The receipt icon opens your orders. Use the profile icon to switch roles.
 
 ![Six sessions after a pickup changes hands. The first courier is waiting for work and the second has the route.](docs/table.png)
 
@@ -29,11 +31,17 @@ Once the web app has been exported, `bun run preview` starts it again. Run `bun 
 
 Select **Six seats · Courier reassignment**. These are test payments in Canadian dollars.
 
-1. On **Host**, choose **Group order**, enter Sam, turn on **Split by item** and tap **Start group**. On each guest screen, choose **Group order** and **Join a group**. Join as Theo and Mina with Sam's six-character code.
+1. On **Host**, choose **Group order**, enter Sam, turn on **Split by item** and tap **Start group**. On each guest screen, choose **Group order** and **Join a group**. Join as Theo and Mina with Sam's six-character code. Tap the code to copy it.
 2. Add Hot honey pepperoni for Sam, a Margherita for Theo, and a Margherita and Fresh lemonade for Mina. Open all three bags. Theo approves $20.28 and Mina approves $25.88. Sam places the $74.34 order. Sam's $28.18 share includes delivery, tax and any rounding adjustment.
 3. On **Kitchen**, accept the order and mark it ready. On **Courier**, accept the delivery, then release it before pickup. Check that the first courier loses access to the job. On **Courier 2**, accept it and confirm pickup.
 4. On **Courier 2**, choose **Report a problem** and **No building access**. Reload the host screen. The delivery should still be paused. Only Sam can reply. Choose **Meet outside** and check that both guests see the reply. The courier can now **Retry delivery**, then mark it delivered and confirm.
 5. On Mina's receipt, tap **Missing an item?** and **Report missing** beside Margherita. Tap **Send report**. On **Kitchen**, check the name and amount under **Review refund**, then tap **Confirm refund**.
+
+<p align="center">
+  <img src="docs/paused.png" width="31%" alt="The host can meet the courier outside after a failed delivery attempt.">
+  <img src="docs/reply.png" width="31%" alt="The replacement courier sees the host's reply and can retry delivery.">
+  <img src="docs/refunded.png" width="31%" alt="Mina's receipt shows a $20.28 pizza refund and $5.60 left for lemonade.">
+</p>
 
 Reload all three receipts. Mina should see a $20.28 credit and owe $5.60 for the lemonade. Theo still owes $20.28 for his pizza. Sam's share stays at $28.18.
 
