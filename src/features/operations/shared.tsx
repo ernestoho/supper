@@ -67,6 +67,15 @@ const statusLabels: Partial<Record<Order['status'], string>> = {
   delivered: 'Delivered',
 };
 
+function historyLabel({ status, delivery }: Order) {
+  if (status === 'pickedUp') {
+    if (delivery?.reply) return 'Customer replied';
+    if (delivery?.issue) return 'Delivery paused';
+    if (delivery && delivery.attempt > 1) return 'Trying again';
+  }
+  return statusLabels[status];
+}
+
 export function History({ orders, title }: { orders: Order[]; title: string }) {
   if (!orders.length) return null;
   return (
@@ -79,14 +88,20 @@ export function History({ orders, title }: { orders: Order[]; title: string }) {
             <Text style={s.body}>{time(order.updatedAt)}</Text>
           </View>
           <Text
+            accessibilityLiveRegion="polite"
             style={[
               s.label,
               {
-                color: order.status === 'cancelled' ? colors.red : colors.green,
+                flexShrink: 1,
+                textAlign: 'right',
+                color:
+                  order.status === 'cancelled' || (order.delivery?.issue && !order.delivery.reply)
+                    ? colors.red
+                    : colors.green,
               },
             ]}
           >
-            {statusLabels[order.status]}
+            {historyLabel(order)}
           </Text>
         </View>
       ))}

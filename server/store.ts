@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   type GroupCommand,
+  type DeliveryCommand,
   type Command,
   type ItemId,
   type Order,
@@ -13,6 +14,7 @@ import { parseCommand, parseRole, RequestError } from './input';
 
 import { changeGroup, currentGroup, groupSchema } from './groups';
 import { createOrder } from './checkout';
+import { changeDelivery, deliverySchema, initialDelivery } from './delivery';
 
 type Session = { id: number; role: Role };
 type OrderRow = {
@@ -28,13 +30,23 @@ type OrderRow = {
 const visibility: Record<Role, string> = {
   kitchen: 'TRUE',
   customer: `customer = ?1 OR id IN (SELECT orderId FROM carts JOIN participants USING (code) WHERE participants.customer = ?1 AND orderId IS NOT NULL)`,
-  courier: "status = 'ready' OR courier = ?",
+  courier: `courier = ?1 OR (status = 'ready' AND NOT EXISTS (
+    SELECT 1 FROM releasedJobs WHERE orderId = orders.id AND courier = ?1
+  ))`,
 };
 
 function publicOrder(row: OrderRow, viewer: number): Order {
   const { id, status, createdAt, updatedAt } = row;
   const details = JSON.parse(row.details);
   if (details.group) details.group.host = row.customer === viewer;
+  if (
+    status === 'ready' ||
+    status === 'claimed' ||
+    status === 'pickedUp' ||
+    status === 'delivered'
+  ) {
+    details.delivery ??= initialDelivery();
+  }
   return { ...details, id, status, createdAt, updatedAt };
 }
 
@@ -46,7 +58,10 @@ function requireRole(allowed: boolean) {
   if (!allowed) throw new RequestError(403, 'This action is unavailable for your role.');
 }
 
-type Transition = Exclude<Command, GroupCommand | { type: 'stock' | 'place' }>['type'];
+type Transition = Exclude<
+  Command,
+  GroupCommand | DeliveryCommand | { type: 'stock' | 'place' | 'refund' }
+>['type'];
 
 function nextStatus(role: Role, action: Transition, status: Status): Status {
   switch (action) {
@@ -110,6 +125,7 @@ export class OrderStore {
       CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL) STRICT;
       INSERT OR IGNORE INTO clock VALUES (1, 0);
       ${groupSchema}
+      ${deliverySchema}
     `);
   }
 
@@ -225,8 +241,28 @@ export class OrderStore {
     if (session.role === 'courier' && command.type !== 'claim' && session.id !== row.courier) {
       throw new RequestError(403, 'This delivery is not assigned to you.');
     }
+    switch (command.type) {
+      case 'release':
+      case 'reportIssue':
+      case 'reply':
+      case 'retry':
+        return changeDelivery(this.db, session, publicOrder(row, session.id), command);
+    }
     const status = nextStatus(session.role, command.type, row.status);
+    if (command.type === 'deliver') {
+      const delivery = publicOrder(row, session.id).delivery;
+      if (delivery?.issue || delivery?.attempt !== command.attempt) {
+        throw new RequestError(409, 'Check the current delivery attempt before confirming.');
+      }
+    }
     if (command.type === 'claim') {
+      if (
+        this.db
+          .query('SELECT 1 FROM releasedJobs WHERE orderId = ? AND courier = ?')
+          .get(row.id, session.id)
+      ) {
+        throw new RequestError(409, 'You already released this delivery.');
+      }
       const active = this.db
         .query("SELECT 1 FROM orders WHERE courier = ? AND status IN ('claimed', 'pickedUp')")
         .get(session.id);

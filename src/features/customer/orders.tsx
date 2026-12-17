@@ -17,6 +17,7 @@ import { useSession } from '../../data/session';
 import { colors as c, fonts as f, Button } from '../../ui/theme';
 import { Receipt, s } from './common';
 import { Sheet } from '../../ui/sheet';
+import { DeliveryHelp } from './DeliveryHelp';
 
 export const labels: Record<Status, string> = {
   placed: 'Order received',
@@ -54,7 +55,8 @@ function Card({ order }: { order: Order }) {
   const { status } = order;
   const Icon = icons[status];
   const cancelled = status === 'cancelled';
-  const tone = cancelled ? c.red : c.green;
+  const paused = !!order.delivery?.issue;
+  const tone = cancelled ? c.red : paused ? '#794609' : c.green;
   return (
     <View style={s.paper}>
       <View style={s.between}>
@@ -78,7 +80,7 @@ function Card({ order }: { order: Order }) {
             accessibilityLiveRegion="polite"
             style={{ flex: 1, fontFamily: f.serif, fontSize: 25, color: tone, letterSpacing: -0.6 }}
           >
-            {labels[status]}
+            {paused ? 'Delivery paused' : labels[status]}
           </Text>
         </View>
         {!cancelled ? (
@@ -96,8 +98,11 @@ function Card({ order }: { order: Order }) {
             ))}
           </View>
         ) : null}
-        <Text style={s.hint}>{descriptions[status]}</Text>
+        {!paused && !(status === 'ready' && order.delivery?.releases) ? (
+          <Text style={s.hint}>{descriptions[status]}</Text>
+        ) : null}
       </View>
+      <DeliveryHelp order={order} />
       <View style={s.row}>
         <MapPin color={c.red} size={17} />
         <Text style={s.strong}>{order.address}</Text>

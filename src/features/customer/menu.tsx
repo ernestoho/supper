@@ -119,7 +119,8 @@ export function Menu() {
                 style={[s.between, local.notice]}
               >
                 <Text style={[s.strong, { color: c.green, flexShrink: 1 }]}>
-                  Order #{current.id} · {labels[current.status]}
+                  Order #{current.id} ·{' '}
+                  {current.delivery?.issue ? 'Delivery paused' : labels[current.status]}
                 </Text>
                 <ChevronRight size={18} color={c.green} />
               </Pressable>

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowRight, Bike, Check, CheckCircle2, House, Store } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
-import { restaurant, type Order } from '../../domain/model';
+import { restaurant, type Order, type Command } from '../../domain/model';
 import { colors, Button } from '../../ui/theme';
+import { Sheet } from '../../ui/sheet';
 import { Scooter } from './Illustrations';
 import { Empty, History, Items, Workspace, s, time, type Props } from './shared';
 
@@ -97,9 +98,13 @@ function Offer({ order, busy, send }: JobProps) {
       <View style={[s.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
         <Text style={s.smallTitle}>#{order.id}</Text>
         <Text style={s.body}>
-          {count} {count === 1 ? 'item' : 'items'} · Ready at {time(order.updatedAt)}
+          {count} {count === 1 ? 'item' : 'items'} ·{' '}
+          {order.delivery?.releases ? 'Reopened' : 'Ready'} at {time(order.updatedAt)}
         </Text>
       </View>
+      {order.delivery?.releases ? (
+        <Text style={s.body}>Available again. The previous courier released this pickup.</Text>
+      ) : null}
       <Stops order={order} />
       <Button
         label="Accept delivery"
@@ -112,8 +117,137 @@ function Offer({ order, busy, send }: JobProps) {
   );
 }
 
+function JobActions({ order, busy, send }: JobProps) {
+  const [dialog, setDialog] = useState<'release' | 'issue' | 'deliver'>();
+  const close = () => setDialog(undefined);
+  const orderId = order.id;
+  const { issue, reply, attempt = 1 } = order.delivery ?? {};
+  const pickup = order.status === 'claimed';
+  function confirm(command: Command) {
+    close();
+    void send(command);
+  }
+
+  if (issue) {
+    const reason = issue === 'noAnswer' ? 'No answer' : 'No building access';
+    return (
+      <View style={styles.manifest}>
+        <Text style={s.eyebrow}>
+          {reason} · Attempt {attempt}
+        </Text>
+        {reply ? (
+          <>
+            <Text accessibilityLiveRegion="polite" style={s.smallTitle}>
+              Customer replied
+            </Text>
+            <Text style={s.body}>
+              {reply === 'meetOutside'
+                ? 'Meet the customer outside the building.'
+                : 'The customer asked you to try the door again.'}
+            </Text>
+            <Button
+              label="Retry delivery"
+              tone="green"
+              disabled={busy}
+              onPress={() => void send({ type: 'retry', orderId, attempt })}
+            />
+          </>
+        ) : (
+          <>
+            <Text accessibilityLiveRegion="polite" style={s.smallTitle}>
+              Waiting for a reply
+            </Text>
+            <Text style={s.body}>
+              Keep the order with you. The customer’s instructions will appear here.
+            </Text>
+          </>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 8 }}>
+      {!pickup && attempt > 1 ? (
+        <Text style={s.body}>Attempt {attempt} · Confirm once you’ve handed over the order.</Text>
+      ) : null}
+      {pickup ? (
+        <Button
+          label="Confirm pickup"
+          disabled={busy}
+          tone="ink"
+          onPress={() => void send({ type: 'pickup', orderId })}
+        />
+      ) : (
+        <Button
+          label="Mark delivered"
+          tone="green"
+          disabled={busy}
+          onPress={() => setDialog('deliver')}
+        />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        style={styles.cancel}
+        onPress={() => setDialog(pickup ? 'release' : 'issue')}
+      >
+        <Text style={s.label}>{pickup ? 'Release delivery' : 'Report a problem'}</Text>
+      </Pressable>
+      {dialog === 'release' ? (
+        <Sheet title={'Release order #' + orderId + '?'} close={close}>
+          <Text style={s.body}>
+            Leave the order with the kitchen. Another courier can accept this pickup.
+          </Text>
+          <Button label="Keep delivery" disabled={busy} onPress={close} />
+          <Button
+            label="Confirm release"
+            tone="red"
+            disabled={busy}
+            onPress={() => confirm({ type: 'release', orderId })}
+          />
+        </Sheet>
+      ) : null}
+      {dialog === 'issue' ? (
+        <Sheet title="What happened?" close={close}>
+          <Text style={s.body}>
+            Choose a reason to pause delivery and ask the customer for help.
+          </Text>
+          <Button
+            label="No answer"
+            disabled={busy}
+            onPress={() => confirm({ type: 'reportIssue', orderId, issue: 'noAnswer', attempt })}
+          />
+          <Button
+            label="No building access"
+            disabled={busy}
+            onPress={() => confirm({ type: 'reportIssue', orderId, issue: 'noAccess', attempt })}
+          />
+        </Sheet>
+      ) : null}
+      {dialog === 'deliver' ? (
+        <Sheet title={'Handed off order #' + orderId + '?'} close={close}>
+          <Button
+            label="Confirm delivery"
+            tone="green"
+            disabled={busy}
+            onPress={() => confirm({ type: 'deliver', orderId, attempt })}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            style={styles.cancel}
+            onPress={close}
+          >
+            <Text style={s.label}>Not yet</Text>
+          </Pressable>
+        </Sheet>
+      ) : null}
+    </View>
+  );
+}
+
 function ActiveJob({ order, busy, send }: JobProps) {
-  const [confirming, setConfirming] = useState(false);
   const collected = order.status === 'pickedUp';
   return (
     <View style={s.sheet}>
@@ -125,44 +259,23 @@ function ActiveJob({ order, busy, send }: JobProps) {
           <Items order={order} />
         </View>
       )}
-      {!collected ? (
-        <Button
-          label="Confirm pickup"
-          disabled={busy}
-          tone="ink"
-          onPress={() => void send({ type: 'pickup', orderId: order.id })}
-        />
-      ) : confirming ? (
-        <View style={{ gap: 10 }}>
-          <Text style={s.item}>Handed off order #{order.id}?</Text>
-          <Button
-            label="Confirm delivery"
-            tone="green"
-            disabled={busy}
-            onPress={() => void send({ type: 'deliver', orderId: order.id })}
-          />
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            style={styles.cancel}
-            onPress={() => setConfirming(false)}
-          >
-            <Text style={s.label}>Not yet</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <Button
-          label="Mark delivered"
-          tone="green"
-          disabled={busy}
-          onPress={() => setConfirming(true)}
-        />
-      )}
+      <JobActions
+        key={order.status + (order.delivery?.attempt ?? 1)}
+        order={order}
+        busy={busy}
+        send={send}
+      />
     </View>
   );
 }
 
 export function Courier({ state, busy, send }: Props) {
+  const [releasedId, setReleasedId] = useState<number>();
+  async function dispatch(command: Command) {
+    const ok = await send(command);
+    if (ok) setReleasedId(command.type === 'release' ? command.orderId : undefined);
+    return ok;
+  }
   const job = state.orders.find(
     (order) => order.status === 'claimed' || order.status === 'pickedUp',
   );
@@ -172,6 +285,9 @@ export function Courier({ state, busy, send }: Props) {
   const history = state.orders
     .filter((order) => order.status === 'delivered')
     .sort((a, b) => b.updatedAt - a.updatedAt);
+  let title = 'Available pickups';
+  if (job) title = job.status === 'claimed' ? 'Pick up order' : 'On the way';
+  if (job?.delivery?.issue) title = job.delivery.reply ? 'Ready to retry' : 'Delivery paused';
   return (
     <Workspace compact>
       <View style={{ gap: 7 }}>
@@ -181,17 +297,22 @@ export function Courier({ state, busy, send }: Props) {
             {job ? 'Delivery #' + job.id : 'Toronto'}
           </Text>
         </View>
-        <Text style={s.title}>
-          {!job ? 'Available pickups' : job.status === 'claimed' ? 'Pick up order' : 'On the way'}
-        </Text>
+        <Text style={s.title}>{title}</Text>
       </View>
+      {!job && releasedId !== undefined ? (
+        <Text accessibilityLiveRegion="polite" style={styles.released}>
+          You released order #{releasedId}. Another courier can pick it up.
+        </Text>
+      ) : null}
       {job ? (
-        <ActiveJob key={job.id} order={job} busy={busy} send={send} />
+        <ActiveJob key={job.id} order={job} busy={busy} send={dispatch} />
       ) : offers.length ? (
-        offers.map((order) => <Offer key={order.id} order={order} busy={busy} send={send} />)
+        offers.map((order) => <Offer key={order.id} order={order} busy={busy} send={dispatch} />)
       ) : (
         <Empty
-          title={history.length ? 'Delivery complete' : 'Waiting for pickups'}
+          title={
+            history.length && releasedId === undefined ? 'Delivery complete' : 'Waiting for pickups'
+          }
           caption={'When ' + restaurant.name + ' marks an order ready, you can accept it here.'}
         >
           <Scooter />
@@ -203,6 +324,14 @@ export function Courier({ state, busy, send }: Props) {
 }
 
 const styles = StyleSheet.create({
+  released: {
+    ...s.body,
+    color: colors.green,
+    backgroundColor: colors.sage,
+    borderRadius: 14,
+    overflow: 'hidden',
+    padding: 14,
+  },
   route: {
     height: 124,
     backgroundColor: '#EDE9DA',

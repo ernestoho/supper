@@ -53,8 +53,20 @@ export type Line = { itemId: ItemId; quantity: number };
 export type Status =
   'placed' | 'preparing' | 'ready' | 'claimed' | 'pickedUp' | 'delivered' | 'cancelled';
 export type Totals = { subtotal: number; tax: number; delivery: number; total: number };
+export type Delivery = {
+  releases: number;
+  attempt: number;
+  issue?: 'noAnswer' | 'noAccess';
+  reply?: 'meetOutside' | 'tryAgain';
+};
+export type DeliveryCommand =
+  | { type: 'release'; orderId: number }
+  | { type: 'reportIssue'; orderId: number; issue: NonNullable<Delivery['issue']>; attempt: number }
+  | { type: 'reply'; orderId: number; reply: NonNullable<Delivery['reply']>; attempt: number }
+  | { type: 'retry'; orderId: number; attempt: number };
 export type Order = {
   id: number;
+  delivery?: Delivery;
   address: string;
   lines: Line[];
   totals: Totals;
@@ -66,9 +78,11 @@ export type Order = {
 export type State = { group?: Group; orders: Order[]; soldOut: ItemId[]; revision: number };
 export type Command =
   | GroupCommand
+  | DeliveryCommand
   | { type: 'place'; lines: Line[]; address: string; requestId: string }
   | { type: 'stock'; itemId: ItemId; available: boolean }
-  | { type: 'accept' | 'cancel' | 'ready' | 'claim' | 'pickup' | 'deliver'; orderId: number };
+  | { type: 'deliver'; orderId: number; attempt?: number }
+  | { type: 'accept' | 'cancel' | 'ready' | 'claim' | 'pickup'; orderId: number };
 
 export function dish(id: ItemId): Dish {
   const item = menu.find((entry) => entry.id === id);

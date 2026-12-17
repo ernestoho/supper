@@ -56,6 +56,20 @@ function parseVersion(value: unknown) {
   return value;
 }
 
+function parseOrderId(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new RequestError(400, 'Choose a valid order.');
+  }
+  return value;
+}
+
+function parseAttempt(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new RequestError(400, 'Include the current delivery attempt.');
+  }
+  return value;
+}
+
 function parseLines(lines: unknown, allowEmpty: boolean) {
   if (!Array.isArray(lines) || (!allowEmpty && !lines.length) || lines.length > menu.length) {
     throw new RequestError(400, 'Check the items in your bag.');
@@ -109,16 +123,35 @@ export function parseCommand(input: Record<string, unknown>): Command {
       if (typeof available !== 'boolean') throw new RequestError(400, 'Specify item availability.');
       return { type, itemId: parseDish(input.itemId), available };
     }
+    case 'reportIssue': {
+      const { issue } = input;
+      if (issue !== 'noAnswer' && issue !== 'noAccess') {
+        throw new RequestError(400, 'Choose a delivery issue.');
+      }
+      return { type, orderId: parseOrderId(orderId), issue, attempt: parseAttempt(input.attempt) };
+    }
+    case 'reply': {
+      const { reply } = input;
+      if (reply !== 'meetOutside' && reply !== 'tryAgain') {
+        throw new RequestError(400, 'Choose a reply for your courier.');
+      }
+      return { type, orderId: parseOrderId(orderId), reply, attempt: parseAttempt(input.attempt) };
+    }
+    case 'retry':
+      return { type, orderId: parseOrderId(orderId), attempt: parseAttempt(input.attempt) };
+    case 'deliver':
+      return {
+        type,
+        orderId: parseOrderId(orderId),
+        attempt: input.attempt === undefined ? 1 : parseAttempt(input.attempt),
+      };
+    case 'release':
     case 'accept':
     case 'cancel':
     case 'ready':
     case 'claim':
     case 'pickup':
-    case 'deliver':
-      if (typeof orderId !== 'number' || !Number.isSafeInteger(orderId) || orderId < 1) {
-        throw new RequestError(400, 'Choose a valid order.');
-      }
-      return { type, orderId };
+      return { type, orderId: parseOrderId(orderId) };
     default:
       throw new RequestError(400, 'Unknown action.');
   }

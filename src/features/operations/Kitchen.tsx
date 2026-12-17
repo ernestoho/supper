@@ -24,6 +24,7 @@ function Ticket({ order, busy, send }: Pick<Props, 'busy' | 'send'> & { order: T
   const [confirming, setConfirming] = useState(false);
   const { status, id } = order;
   const badge = active[status];
+  const released = !!order.delivery?.releases;
   const canAct = status === 'placed' || status === 'preparing';
   return (
     <View style={s.sheet}>
@@ -91,10 +92,14 @@ function Ticket({ order, busy, send }: Pick<Props, 'busy' | 'send'> & { order: T
           </View>
         )
       ) : (
-        <Text style={s.body}>
+        <Text accessibilityLiveRegion="polite" style={s.body}>
           {status === 'ready'
-            ? 'Waiting for a courier to accept.'
-            : 'Check the order number at handoff.'}
+            ? released
+              ? 'The courier released this pickup. Hold the order for another courier.'
+              : 'Waiting for a courier to accept.'
+            : released
+              ? 'Pickup reassigned. Check the order number at handoff.'
+              : 'Check the order number at handoff.'}
         </Text>
       )}
     </View>
