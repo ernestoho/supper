@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, Pressable, Text, TextInput, StyleSheet, Image } from 'react-native';
+import { View, Pressable, Text, TextInput, StyleSheet, Image, Switch } from 'react-native';
+import { splitShares } from '../../domain/shares';
 import { UsersRound, Check, MapPin } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { Sheet } from '../../ui/sheet';
@@ -13,6 +14,7 @@ import { s, Stepper, Receipt } from './common';
 export function Invite() {
   const [open, setOpen] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [split, setSplit] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const { send, busy, message } = useSession();
@@ -22,7 +24,7 @@ export function Invite() {
     const ok = await send(
       joining
         ? { type: 'joinGroup', code, name: name.trim() }
-        : { type: 'startGroup', name: name.trim(), address },
+        : { type: 'startGroup', name: name.trim(), address, split },
     );
     if (ok) setOpen(false);
   }
@@ -77,6 +79,25 @@ export function Invite() {
                 )
               }
             />
+          ) : null}
+          {!joining ? (
+            <View style={[s.row, { gap: 14, paddingVertical: 6 }]}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={s.strong}>Split by item</Text>
+                <Text style={s.hint}>
+                  {split
+                    ? 'Guests approve their items and tax. You cover delivery.'
+                    : 'You cover the whole order.'}
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Split by item"
+                value={split}
+                onValueChange={setSplit}
+                trackColor={{ false: c.line, true: c.green }}
+                disabled={busy}
+              />
+            </View>
           ) : null}
           {message ? (
             <Text accessibilityRole="alert" style={[s.hint, { color: c.red }]}>
@@ -184,6 +205,7 @@ export function SharedBag({ group }: { group: Group }) {
   const { state, send, busy } = useSession();
   const [confirm, setConfirm] = useState(false);
   const me = group.members.find((m) => m.me)!;
+  const share = group.split ? splitShares(group.members)[group.members.indexOf(me)] : undefined;
   const guests = group.members.filter((m) => !m.host);
   const choosing = guests.filter((m) => !m.ready);
   const lines = combinedLines(group.members);
@@ -225,6 +247,21 @@ export function SharedBag({ group }: { group: Group }) {
           <Receipt totals={price(lines)} />
         </View>
       ) : null}
+      {share ? (
+        <View style={{ backgroundColor: c.sage, padding: 14, borderRadius: 14, gap: 5 }}>
+          <View style={[s.between, { flexWrap: 'wrap', gap: 5 }]}>
+            <Text style={[s.strong, { color: c.green }]}>
+              {me.ready ? 'Your approval' : 'Your share'}
+            </Text>
+            <Text style={[s.name, { color: c.green }]}>{money(share.total)}</Text>
+          </View>
+          <Text style={[s.hint, { color: c.green }]}>
+            {me.host
+              ? 'Includes tax and group delivery.'
+              : 'Includes tax. The host covers delivery.'}
+          </Text>
+        </View>
+      ) : null}
       <Text
         accessibilityLiveRegion="polite"
         style={[s.hint, { color: unavailable.length ? c.red : c.green }]}
@@ -240,12 +277,24 @@ export function SharedBag({ group }: { group: Group }) {
         />
       ) : (
         <Button
-          label={me.ready ? 'Edit my items' : 'I’m ready'}
+          label={
+            me.ready
+              ? 'Edit my items'
+              : share && me.lines.length
+                ? 'Approve ' + money(share.total)
+                : 'I’m ready'
+          }
           icon={!me.ready ? <Check size={20} color={c.white} /> : undefined}
           disabled={busy || (!me.ready && (!me.lines.length || mineSold))}
           tone={me.ready ? 'soft' : 'green'}
           onPress={() =>
-            send({ type: 'setReady', code: group.code, version: me.version, ready: !me.ready })
+            send({
+              type: 'setReady',
+              code: group.code,
+              version: me.version,
+              ready: !me.ready,
+              amount: !me.ready ? share?.total : undefined,
+            })
           }
         />
       )}

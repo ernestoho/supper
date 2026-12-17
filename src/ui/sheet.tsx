@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Modal,
+  ScrollView,
   Pressable,
   Text,
   View,
@@ -34,17 +35,18 @@ export function Sheet({
         }}
       >
         <Pressable accessibilityLabel="Dismiss" onPress={close} style={StyleSheet.absoluteFill} />
-        <View
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
           style={{
             width: '100%',
             maxWidth: 530,
+            maxHeight: '95%',
+            flexGrow: 0,
             backgroundColor: colors.paper,
-            padding: 24,
-            paddingBottom: 28 + bottom,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
-            gap: 12,
           }}
+          contentContainerStyle={{ padding: 24, paddingBottom: 28 + bottom, gap: 12 }}
         >
           <View
             style={{
@@ -67,7 +69,7 @@ export function Sheet({
             </Pressable>
           </View>
           {children}
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );

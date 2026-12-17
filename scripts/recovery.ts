@@ -48,6 +48,8 @@ try {
   const everyone = (text: string) => Promise.all(customers.map((page) => see(page, text)));
   await tap(host, 'Group order');
   await host.getByPlaceholder('Your name').fill('Sam');
+  await host.getByRole('switch', { name: 'Split by item' }).click();
+  await capture(host, 'split');
   await tap(host, 'Start group');
   const code = (await host.getByText(/^Code [A-Z0-9]{6}$/).innerText()).slice(5);
   await Promise.all(
@@ -65,12 +67,23 @@ try {
       const pizza = i ? 'Margherita' : 'Hot honey pepperoni';
       await tap(page, 'Add ' + pizza);
       await button(page, 'Remove ' + pizza).waitFor();
+      if (page === mina) {
+        await tap(page, 'Add Fresh lemonade');
+        await button(page, 'Remove Fresh lemonade').waitFor();
+      }
       await tap(page, 'View bag');
-      if (i) await tap(page, 'I’m ready');
+      if (i) {
+        const approve = page === mina ? 'Approve $25.88' : 'Approve $20.28';
+        await button(page, approve).scrollIntoViewIfNeeded();
+        if (page === mina) await capture(page, 'approve');
+        await tap(page, approve);
+      }
     }),
   );
   await tap(host, 'Place group order');
   await everyone('Order received');
+  await Promise.all([see(host, '$28.18'), see(theo, '$20.28'), see(mina, '$25.88')]);
+  await everyone('$74.34');
   await tap(kitchen, 'Accept order');
   await tap(kitchen, 'Mark ready for pickup');
   await everyone('Ready for pickup');
@@ -108,6 +121,25 @@ try {
   await see(courier, 'Delivery complete');
   assert.equal(await button(first, 'Accept delivery').count(), 0);
   console.log('Six sessions followed a released pickup, failed handoff, host reply and delivery.');
+  await tap(mina, 'Missing an item?');
+  await tap(mina, 'Report missing Margherita');
+  await capture(mina, 'claim');
+  await tap(mina, 'Send report');
+  await see(mina, 'Waiting for kitchen review');
+  await button(kitchen, 'Review refund').waitFor();
+  await capture(kitchen, 'review');
+  await tap(kitchen, 'Review refund');
+  await tap(kitchen, 'Confirm refund');
+  await see(kitchen, 'Mina · $20.28 refunded');
+  await see(mina, '$20.28 refunded to you');
+  await Promise.all(customers.map((page) => page.reload()));
+  await Promise.all([see(host, '$28.18'), see(theo, '$20.28'), see(mina, '$5.60')]);
+  await see(mina, '$20.28 refunded to you');
+  await tap(mina, 'Your payment');
+  await see(mina, 'Refunded');
+  await capture(mina, 'refunded');
+  assert.equal(await theo.getByText(/refunded to you/).count(), 0);
+  console.log('Mina’s refund persisted. Theo paid for the same pizza and kept his original share.');
   assert.deepEqual(errors, []);
 } catch (error) {
   for (const [index, context] of browser.contexts().entries()) {

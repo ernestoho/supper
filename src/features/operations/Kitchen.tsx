@@ -5,6 +5,7 @@ import { menu, money, restaurant, type Order } from '../../domain/model';
 import { colors, fonts, Button } from '../../ui/theme';
 import { photos } from '../../ui/photos';
 import { Tickets } from './Illustrations';
+import { Refunds, pendingClaims } from './Refunds';
 import { Empty, History, Items, Workspace, s, time, type Props } from './shared';
 
 const active = {
@@ -148,6 +149,7 @@ export function Kitchen(props: Props) {
     .filter((o) => !(o.status in active))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const columns = width >= 980 ? 3 : width >= 650 ? 2 : 1;
+  const claims = pendingClaims(history);
   return (
     <Workspace>
       <View style={{ gap: 7 }}>
@@ -177,6 +179,7 @@ export function Kitchen(props: Props) {
       </View>
       {tab === 'Orders' ? (
         <>
+          <Refunds claims={claims} busy={busy} send={send} />
           <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.queue}>
             {queue.length ? (
               queue.map((order) => (
@@ -190,7 +193,7 @@ export function Kitchen(props: Props) {
                   <Ticket order={order} busy={busy} send={send} />
                 </View>
               ))
-            ) : (
+            ) : claims.length ? null : (
               <View style={{ width: '100%' }}>
                 <Empty
                   title="All caught up"

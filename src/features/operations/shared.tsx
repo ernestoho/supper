@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dish, type Command, type Order, type State } from '../../domain/model';
+import { dish, money, type Command, type Order, type State } from '../../domain/model';
 import { colors, fonts } from '../../ui/theme';
 
 export type Props = {
@@ -86,6 +86,13 @@ export function History({ orders, title }: { orders: Order[]; title: string }) {
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={s.item}>#{order.id}</Text>
             <Text style={s.body}>{time(order.updatedAt)}</Text>
+            {order.shares
+              ?.filter((share) => share.refunded > 0)
+              .map((share) => (
+                <Text key={share.name} style={[s.label, { color: colors.green }]}>
+                  {share.name} · {money(share.refunded)} refunded
+                </Text>
+              ))}
           </View>
           <Text
             accessibilityLiveRegion="polite"

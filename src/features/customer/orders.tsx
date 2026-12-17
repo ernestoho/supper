@@ -18,6 +18,7 @@ import { colors as c, fonts as f, Button } from '../../ui/theme';
 import { Receipt, s } from './common';
 import { Sheet } from '../../ui/sheet';
 import { DeliveryHelp } from './DeliveryHelp';
+import { Payment } from './Payment';
 
 export const labels: Record<Status, string> = {
   placed: 'Order received',
@@ -103,6 +104,7 @@ function Card({ order }: { order: Order }) {
         ) : null}
       </View>
       <DeliveryHelp order={order} />
+      {order.shares?.[0] ? <Payment order={order} share={order.shares[0]} /> : null}
       <View style={s.row}>
         <MapPin color={c.red} size={17} />
         <Text style={s.strong}>{order.address}</Text>
