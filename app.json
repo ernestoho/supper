@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-image"
     ],
     "ios": {
       "bundleIdentifier": "dev.expo.demos.supper",
@@ -27,7 +28,11 @@
       "favicon": "./assets/favicon.png"
     },
     "extra": {
-      "router": { "asyncRoutes": { "web": false } },
+      "router": {
+        "asyncRoutes": {
+          "web": false
+        }
+      },
       "eas": {
         "projectId": "8ee354e5-7d89-444c-9c91-9a0733cd4184"
       }

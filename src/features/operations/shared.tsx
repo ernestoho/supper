@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dish, money, type Command, type Order, type State } from '../../domain/model';
-import { colors, fonts } from '../../ui/theme';
+import { colors, fonts, shadows } from '../../ui/theme';
 
 export type Props = {
   state: State;
@@ -67,7 +67,7 @@ const statusLabels: Partial<Record<Order['status'], string>> = {
   delivered: 'Delivered',
 };
 
-function historyLabel({ status, delivery }: Order) {
+export function historyLabel({ status, delivery }: Order) {
   if (status === 'pickedUp') {
     if (delivery?.reply) return 'Customer replied';
     if (delivery?.issue) return 'Delivery paused';
@@ -128,7 +128,7 @@ export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: {
     color: colors.ink,
-    fontFamily: fonts.serif,
+    fontFamily: fonts.black,
     fontSize: 36,
     letterSpacing: -1.45,
     lineHeight: 43,
@@ -161,7 +161,7 @@ export const s = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.white,
-    borderWidth: 1,
+    boxShadow: shadows.paper,
     borderColor: colors.line,
     borderRadius: 20,
     padding: 18,
@@ -188,7 +188,7 @@ export const s = StyleSheet.create({
   },
   emptyTitle: {
     textAlign: 'center',
-    fontFamily: fonts.serif,
+    fontFamily: fonts.black,
     fontSize: 26,
     color: colors.ink,
     letterSpacing: -0.7,
