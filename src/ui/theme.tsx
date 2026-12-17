@@ -25,7 +25,6 @@ export const fonts = {
   medium: 'DMSans_500Medium',
   bold: 'DMSans_700Bold',
   black: 'DMSans_900Black',
-  serif: 'Fraunces_700Bold',
   logo: 'Fraunces_900Black_Italic',
 };
 export const shadows = {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Pressable, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Pressable, Text, TextInput, StyleSheet, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { Toggle } from '../../ui/toggle';
@@ -21,14 +21,17 @@ export function Invite() {
   const [split, setSplit] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const { send, busy, message } = useSession();
+  const { send, busy } = useSession();
+  const [message, setMessage] = useState('');
   const { address, lines } = useBag();
   const valid = name.trim().length > 0 && (!joining || code.length === 6);
   async function submit() {
+    setMessage('');
     const ok = await send(
       joining
         ? { type: 'joinGroup', code, name: name.trim() }
         : { type: 'startGroup', name: name.trim(), address, split },
+      setMessage,
     );
     if (ok) setOpen(false);
   }
@@ -37,6 +40,7 @@ export function Invite() {
       <Pressable
         accessibilityRole="button"
         onPress={() => {
+          setMessage('');
           setJoining(false);
           setOpen(true);
         }}
@@ -55,6 +59,7 @@ export function Invite() {
                 accessibilityState={{ selected: joining === join }}
                 onPress={() => {
                   feedback();
+                  setMessage('');
                   setJoining(join);
                 }}
                 disabled={busy}
@@ -115,7 +120,6 @@ export function Invite() {
                 accessibilityLabel="Split by item"
                 value={split}
                 onValueChange={setSplit}
-
                 disabled={busy}
               />
             </View>
@@ -140,6 +144,7 @@ export function Invite() {
 export function GroupBanner({ group }: { group: Group }) {
   const [copied, setCopied] = useState(false);
   const count = group.members.length;
+  const compact = useWindowDimensions().width < 365;
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1800);
@@ -155,26 +160,28 @@ export function GroupBanner({ group }: { group: Group }) {
   return (
     <View style={[s.between, g.banner]}>
       <View style={s.row}>
-        <View style={[s.row, { gap: 0, paddingRight: 2 }]}>
-          {group.members.slice(0, 3).map((member, i) => (
-            <View
-              key={member.name}
-              style={[
-                g.avatar,
-                {
-                  marginLeft: i ? -9 : 0,
-                  backgroundColor: c.avatars[i],
-                  borderWidth: 2,
-                  borderColor: c.soft,
-                },
-              ]}
-            >
-              <Text style={[s.strong, { fontSize: 13 }]}>
-                {Array.from(member.name)[0].toUpperCase()}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {!compact && (
+          <View style={[s.row, { gap: 0, paddingRight: 2 }]}>
+            {group.members.slice(0, 3).map((member, i) => (
+              <View
+                key={member.name}
+                style={[
+                  g.avatar,
+                  {
+                    marginLeft: i ? -9 : 0,
+                    backgroundColor: c.avatars[i],
+                    borderWidth: 2,
+                    borderColor: c.soft,
+                  },
+                ]}
+              >
+                <Text style={[s.strong, { fontSize: 13 }]}>
+                  {Array.from(member.name)[0].toUpperCase()}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
         <Text style={[s.strong, { fontSize: 14 }]}>
           {count === 1 ? 'Invite friends' : count + ' people'}
         </Text>

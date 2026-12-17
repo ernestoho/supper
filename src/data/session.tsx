@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, Text, TextInput, View, ActivityIndicator } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import type { Role, Command, State } from '../domain/model';
 import { connect, snapshot, ServerError } from './api';
@@ -10,7 +11,7 @@ export type Session = {
   message: string;
   state: State;
   busy: boolean;
-  send: (command: Command) => Promise<boolean>;
+  send: (command: Command, onError?: (message: string) => void) => Promise<boolean>;
 };
 const Context = createContext<Session | null>(null);
 export function useSession() {
@@ -20,6 +21,7 @@ export function useSession() {
 }
 
 export function SessionProvider({ role, children }: { role: Role; children: ReactNode }) {
+  const { top } = useSafeAreaInsets();
   const [state, setState] = useState<State>();
   const [connecting, setConnecting] = useState(true);
   const [code, setCode] = useState('');
@@ -88,7 +90,7 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
     };
   }, [role, credentials]);
 
-  async function send(command: Command) {
+  async function send(command: Command, onError: (message: string) => void = setMessage) {
     if (!online || pending.current) return false;
     pending.current = true;
     setSending(true);
@@ -97,7 +99,7 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
       apply(await snapshot(token.current, command));
       return true;
     } catch (e) {
-      setMessage(
+      onError(
         e instanceof ServerError
           ? e.message
           : 'No confirmation. Check the order before trying again.',
@@ -127,7 +129,14 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
           <ActivityIndicator color={colors.red} />
         ) : (
           <>
-            <Text style={{ fontFamily: fonts.serif, fontSize: 29, color: colors.ink }}>
+            <Text
+              style={{
+                fontFamily: fonts.black,
+                fontSize: 29,
+                letterSpacing: -1,
+                color: colors.ink,
+              }}
+            >
               {needsCode ? 'Join this service' : 'Waiting for the kitchen'}
             </Text>
             {needsCode ? (
@@ -176,7 +185,8 @@ export function SessionProvider({ role, children }: { role: Role; children: Reac
           accessibilityRole="alert"
           style={{
             paddingHorizontal: 18,
-            paddingVertical: 10,
+            paddingTop: role === 'customer' ? top + 10 : 10,
+            paddingBottom: 10,
             backgroundColor: colors.ink,
             flexDirection: 'row',
             alignItems: 'center',

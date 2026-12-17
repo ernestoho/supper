@@ -7,7 +7,6 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { DMSans_900Black } from '@expo-google-fonts/dm-sans/900Black';
-import { Fraunces_700Bold } from '@expo-google-fonts/fraunces/700Bold';
 import { Fraunces_900Black_Italic } from '@expo-google-fonts/fraunces/900Black_Italic';
 import { colors } from '../ui/theme';
 import { Header } from '../ui/navigation';
@@ -19,7 +18,6 @@ export default function Layout() {
     DMSans_500Medium,
     DMSans_700Bold,
     DMSans_900Black,
-    Fraunces_700Bold,
     Fraunces_900Black_Italic,
   });
   const path = usePathname();
