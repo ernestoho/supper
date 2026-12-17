@@ -64,8 +64,20 @@ export type DeliveryCommand =
   | { type: 'reportIssue'; orderId: number; issue: NonNullable<Delivery['issue']>; attempt: number }
   | { type: 'reply'; orderId: number; reply: NonNullable<Delivery['reply']>; attempt: number }
   | { type: 'retry'; orderId: number; attempt: number };
+export type ShareLine = Line & { amount: number; state?: 'reported' | 'refunded' };
+export type Share = {
+  name: string;
+  total: number;
+  delivery: number;
+  lines: ShareLine[];
+  refunded: number;
+};
+export type BillingCommand =
+  | { type: 'reportMissing'; orderId: number; itemId: ItemId }
+  | { type: 'refund'; orderId: number; itemId: ItemId; name: string };
 export type Order = {
   id: number;
+  shares?: Share[];
   delivery?: Delivery;
   address: string;
   lines: Line[];
@@ -79,6 +91,7 @@ export type State = { group?: Group; orders: Order[]; soldOut: ItemId[]; revisio
 export type Command =
   | GroupCommand
   | DeliveryCommand
+  | BillingCommand
   | { type: 'place'; lines: Line[]; address: string; requestId: string }
   | { type: 'stock'; itemId: ItemId; available: boolean }
   | { type: 'deliver'; orderId: number; attempt?: number }
@@ -89,10 +102,11 @@ export function dish(id: ItemId): Dish {
   if (!item) throw new Error('Unknown item');
   return item;
 }
+export const taxFor = (cents: number) => Math.round((cents * 13) / 100);
 export function price(lines: Line[]): Totals {
   const subtotal = lines.reduce((sum, line) => sum + dish(line.itemId).price * line.quantity, 0);
   const delivery = subtotal === 0 ? 0 : 299;
-  const tax = Math.round(((subtotal + delivery) * 13) / 100);
+  const tax = taxFor(subtotal + delivery);
   return { subtotal, delivery, tax, total: subtotal + delivery + tax };
 }
 export const money = (cents: number) => '$' + (cents / 100).toFixed(2);
@@ -105,12 +119,18 @@ export type Member = {
   me: boolean;
   version: number;
 };
-export type Group = { code: string; address: string; members: Member[]; version: number };
+export type Group = {
+  code: string;
+  address: string;
+  members: Member[];
+  version: number;
+  split?: boolean;
+};
 export type GroupCommand =
-  | { type: 'startGroup'; name: string; address: string }
+  | { type: 'startGroup'; name: string; address: string; split?: boolean }
   | { type: 'joinGroup'; code: string; name: string }
   | { type: 'setItems'; code: string; lines: Line[]; version: number }
-  | { type: 'setReady'; code: string; ready: boolean; version: number }
+  | { type: 'setReady'; code: string; ready: boolean; version: number; amount?: number }
   | { type: 'leaveGroup'; code: string }
   | { type: 'placeGroup'; code: string; version: number };
 

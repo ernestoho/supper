@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { combinedLines, type Group, type GroupCommand } from '../src/domain/model';
 import { checkStock, createOrder } from './checkout';
 import { RequestError } from './input';
+import { approve, settle } from './billing';
 
 type CartRow = {
   code: string;
@@ -49,6 +50,7 @@ function readGroup(db: Database, cart: CartRow, customer: number): Group {
   return {
     code,
     address,
+    split: !!db.query('SELECT 1 FROM payments WHERE code = ? AND customer = ?').get(code, host),
     version,
     members: people.map((row) => ({
       name: row.name,
@@ -101,6 +103,8 @@ export function changeGroup(db: Database, customer: number, command: GroupComman
       command.address,
     );
     add.run(code, customer, command.name, 1);
+    if (command.split)
+      db.query('INSERT INTO payments (code,customer) VALUES (?,?)').run(code, customer);
     return true;
   }
 
@@ -158,6 +162,7 @@ export function changeGroup(db: Database, customer: number, command: GroupComman
         if (command.ready) {
           if (!mine.lines.length) throw new RequestError(409, 'Add an item before getting ready.');
           checkStock(db, mine.lines);
+          if (group.split) approve(db, group, customer, command.amount);
         }
         if (command.ready === mine.ready) return false;
         db.query(
@@ -186,7 +191,8 @@ export function changeGroup(db: Database, customer: number, command: GroupComman
             names: group.members.map((member) => member.name),
           },
         );
-        // seal the roster at checkout. guests retain read access to this receipt only.
+        if (group.split) settle(db, group);
+        // seal the roster at checkout. each guest retains access to their receipt.
         db.query('UPDATE carts SET closed = 1, orderId = ? WHERE code = ?').run(orderId, code);
         return true;
       }

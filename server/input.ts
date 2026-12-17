@@ -96,7 +96,9 @@ export function parseCommand(input: Record<string, unknown>): Command {
   const { type, address, lines, requestId, orderId, available, code, name, ready, version } = input;
   switch (type) {
     case 'startGroup':
-      return { type, address: parseAddress(address), name: parseName(name) };
+      if (input.split !== undefined && typeof input.split !== 'boolean')
+        throw new RequestError(400, 'Choose who pays for this order.');
+      return { type, address: parseAddress(address), name: parseName(name), split: input.split };
     case 'joinGroup':
       return { type, code: parseCode(code), name: parseName(name) };
     case 'leaveGroup':
@@ -108,9 +110,25 @@ export function parseCommand(input: Record<string, unknown>): Command {
         lines: parseLines(lines, true),
         version: parseVersion(version),
       };
-    case 'setReady':
+    case 'setReady': {
       if (typeof ready !== 'boolean') throw new RequestError(400, 'Specify your ready status.');
-      return { type, code: parseCode(code), ready, version: parseVersion(version) };
+      const { amount } = input;
+      if (
+        amount !== undefined &&
+        (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0)
+      )
+        throw new RequestError(400, 'Invalid approval amount.');
+      return { type, code: parseCode(code), ready, version: parseVersion(version), amount };
+    }
+    case 'reportMissing':
+      return { type, orderId: parseOrderId(orderId), itemId: parseDish(input.itemId) };
+    case 'refund':
+      return {
+        type,
+        orderId: parseOrderId(orderId),
+        itemId: parseDish(input.itemId),
+        name: parseName(name),
+      };
     case 'placeGroup':
       return { type, code: parseCode(code), version: parseVersion(version) };
     case 'place': {

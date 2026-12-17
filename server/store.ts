@@ -15,6 +15,7 @@ import { parseCommand, parseRole, RequestError } from './input';
 import { changeGroup, currentGroup, groupSchema } from './groups';
 import { createOrder } from './checkout';
 import { changeDelivery, deliverySchema, initialDelivery } from './delivery';
+import { attachReceipts, billingSchema, changeCredit } from './billing';
 
 type Session = { id: number; role: Role };
 type OrderRow = {
@@ -60,7 +61,7 @@ function requireRole(allowed: boolean) {
 
 type Transition = Exclude<
   Command,
-  GroupCommand | DeliveryCommand | { type: 'stock' | 'place' | 'refund' }
+  GroupCommand | DeliveryCommand | { type: 'stock' | 'place' | 'refund' | 'reportMissing' }
 >['type'];
 
 function nextStatus(role: Role, action: Transition, status: Status): Status {
@@ -126,6 +127,7 @@ export class OrderStore {
       INSERT OR IGNORE INTO clock VALUES (1, 0);
       ${groupSchema}
       ${deliverySchema}
+      ${billingSchema}
     `);
   }
 
@@ -165,7 +167,9 @@ export class OrderStore {
       .query<{ revision: number }, []>('SELECT revision FROM clock')
       .get()!;
     const group = session.role === 'customer' ? currentGroup(this.db, session.id) : undefined;
-    return { group, orders: rows.map((row) => publicOrder(row, session.id)), soldOut, revision };
+    const orders = rows.map((row) => publicOrder(row, session.id));
+    attachReceipts(this.db, session, orders);
+    return { group, orders, soldOut, revision };
   }
 
   state(session: Session) {
@@ -185,6 +189,9 @@ export class OrderStore {
   }
 
   private apply(session: Session, command: Command) {
+    if (command.type === 'reportMissing' || command.type === 'refund') {
+      return changeCredit(this.db, session, command);
+    }
     if (command.type === 'stock') {
       requireRole(session.role === 'kitchen');
       const sql = command.available
