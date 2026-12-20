@@ -21,3 +21,10 @@ A static web bundle has no shared authoritative database: links are demonstrativ
 
 ## Checks
 `bun run check` runs the original backend tests and new supermarket model tests. To run the browser rehearsal, install Playwright Chromium, serve the exported `dist` directory at port 8788, and run `node scripts/grocery-demo-browser.cjs`. Set `CHROMIUM_PATH` if using a separately installed Chromium binary.
+
+### Validation completed
+- TypeScript and ESLint passed.
+- 29 Bun tests passed (including 3 supermarket demo tests).
+- Expo web export completed successfully.
+- Chromium browser rehearsal passed at 390 × 844 using independent buyer and payer browser contexts, returning a simulated receipt and completing staff preparation, courier pickup/delivery and customer tracking.
+- EAS Hosting deployment requires authentication and linking a fresh Expo project; no deployment or live payments were made.
