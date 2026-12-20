@@ -1,11 +1,4 @@
-import { Header } from '../../ui/navigation';
-import { Orders } from '../../features/customer/orders';
-
-export default function OrderScreen() {
-  return (
-    <>
-      <Header title="My orders" />
-      <Orders />
-    </>
-  );
+import GroceryDemo from '../../features/grocery/demo';
+export default function Orders() {
+  return <GroceryDemo initialPage="orders" />;
 }

@@ -1,1 +1,1 @@
-export { Menu as default } from '../../features/customer/menu';
+export { default } from '../../features/grocery/demo';

@@ -1,10 +1,9 @@
 {
   "expo": {
-    "name": "Supper",
-    "slug": "supper",
-    "owner": "app-demos",
+    "name": "Supermercado De La Cruz",
+    "slug": "supermercado-de-la-cruz",
     "version": "0.1.0",
-    "scheme": "supper",
+    "scheme": "delacruz",
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-router",
@@ -12,7 +11,7 @@
       "expo-image"
     ],
     "ios": {
-      "bundleIdentifier": "dev.expo.demos.supper",
+      "bundleIdentifier": "do.delacruz.demo",
       "supportsTablet": true,
       "infoPlist": {
         "NSAppTransportSecurity": {
@@ -21,22 +20,17 @@
       }
     },
     "android": {
-      "package": "dev.expo.demos.supper"
+      "package": "do.delacruz.demo"
     },
     "web": {
-      "output": "single",
-      "favicon": "./assets/favicon.png"
+      "output": "single"
     },
     "extra": {
       "router": {
         "asyncRoutes": {
           "web": false
         }
-      },
-      "eas": {
-        "projectId": "8ee354e5-7d89-444c-9c91-9a0733cd4184"
       }
-    },
-    "icon": "./assets/icon.png"
+    }
   }
 }

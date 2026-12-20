@@ -1,1 +1,4 @@
-export { Bag as default } from '../../features/customer/summary';
+import GroceryDemo from '../../features/grocery/demo';
+export default function Bag() {
+  return <GroceryDemo initialPage="cart" />;
+}

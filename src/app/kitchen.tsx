@@ -1,13 +1,4 @@
-import { Kitchen } from '../features/operations';
-import { useSession, SessionProvider } from '../data/session';
-function Screen() {
-  return <Kitchen {...useSession()} />;
-}
-
-export default function StaffRoute() {
-  return (
-    <SessionProvider role="kitchen">
-      <Screen />
-    </SessionProvider>
-  );
+import GroceryDemo from '../features/grocery/demo';
+export default function Kitchen() {
+  return <GroceryDemo initialPage="staff" />;
 }

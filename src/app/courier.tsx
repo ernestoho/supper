@@ -1,13 +1,4 @@
-import { Courier } from '../features/operations';
-import { useSession, SessionProvider } from '../data/session';
-function Screen() {
-  return <Courier {...useSession()} />;
-}
-
-export default function StaffRoute() {
-  return (
-    <SessionProvider role="courier">
-      <Screen />
-    </SessionProvider>
-  );
+import GroceryDemo from '../features/grocery/demo';
+export default function Courier() {
+  return <GroceryDemo initialPage="driver" />;
 }
