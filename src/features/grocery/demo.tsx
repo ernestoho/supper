@@ -721,16 +721,16 @@ export default function GroceryDemo({ initialPage = 'shop' }: { initialPage?: Pa
                   <Summary cart={o.cart} />
                   {page === 'staff' && o.status === 'paid' && (
                     <Btn title="Aceptar y preparar" onPress={() => update(o)} />
-                  )}{' '}
+                  )}
                   {page === 'staff' && o.status === 'preparing' && (
                     <Btn title="Pedido listo" onPress={() => update(o)} />
-                  )}{' '}
+                  )}
                   {page === 'driver' && o.status === 'ready' && (
                     <Btn title="Recoger pedido" onPress={() => update(o)} />
-                  )}{' '}
+                  )}
                   {page === 'driver' && o.status === 'transit' && (
                     <Btn title="Confirmar entrega" onPress={() => update(o)} />
-                  )}{' '}
+                  )}
                   {page === 'staff' && o.status === 'delivered' && !o.refunded && (
                     <Btn
                       title="Simular reembolso del primer producto"
