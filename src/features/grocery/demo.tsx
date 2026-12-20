@@ -419,6 +419,7 @@ export default function GroceryDemo({ initialPage = 'shop' }: { initialPage?: Pa
                         {money(p.price)}
                       </Text>
                       <Pressable
+                        accessibilityRole="button"
                         accessibilityLabel={'Agregar ' + p.name}
                         onPress={() => add(p.id, 1)}
                         style={s.plus}
@@ -479,6 +480,7 @@ export default function GroceryDemo({ initialPage = 'shop' }: { initialPage?: Pa
                         </View>
                         <View style={s.quantity}>
                           <Pressable
+                            accessibilityRole="button"
                             accessibilityLabel={'Quitar ' + p.name}
                             onPress={() => add(p.id, -1)}
                             style={s.qtyBtn}
@@ -487,6 +489,7 @@ export default function GroceryDemo({ initialPage = 'shop' }: { initialPage?: Pa
                           </Pressable>
                           <Text style={{ fontWeight: '800' }}>{state.cart[p.id]}</Text>
                           <Pressable
+                            accessibilityRole="button"
                             accessibilityLabel={'Agregar ' + p.name}
                             onPress={() => add(p.id, 1)}
                             style={s.qtyBtn}
